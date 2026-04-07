@@ -1,0 +1,610 @@
+<project_specification>
+  <project_name>Zedstone - Phone-Based AI Language Tutor</project_name>
+
+  <overview>
+    Build an AI-powered language tutor that users call on a real phone number.
+    The AI picks up, has a natural conversation, and behind the scenes delivers structured
+    lessons based on the learner's proficiency, weaknesses, and personal context.
+
+    Zedstone supports any language. The MVP ships with Italian as the first supported language,
+    but the architecture is language-agnostic — adding new languages means adding phone numbers,
+    voice configurations, and language-specific pronunciation guides.
+
+    The system accumulates a deep model of the learner across every call — language weaknesses,
+    life context, goals, personality — and uses it all to make each session more relevant.
+
+    The learner never feels like they're "doing a lesson." It feels like talking to a
+    thoughtful friend who happens to be a great teacher in that language.
+  </overview>
+
+  <core_differentiators>
+    - Real phone call — no app, no screen, hands-free. Practice while driving, walking, commuting.
+    - Persistent learner model — the AI accumulates everything about you across every call.
+    - Covert lesson structure — every call is a structured lesson disguised as natural conversation.
+    - Generative mastery — you don't advance until you can produce the target knowledge yourself.
+  </core_differentiators>
+
+  <technology_stack>
+    <voice_server>
+      <runtime>Python</runtime>
+      <voice_pipeline>Pipecat — handles audio transport, STT, TTS, turn-taking, interruptions</voice_pipeline>
+      <pedagogy_engine>LangGraph — lesson state machine, correction decisions, SRS scheduling, curriculum planning. Runs in-process with Pipecat (function call, not HTTP). Separated by interface: LangGraph receives text + learner state, returns text + decisions. Never touches audio.</pedagogy_engine>
+      <stt>Deepgram Nova-3 (streaming, Italian support)</stt>
+      <llm>Gemini 2.5 Flash for conversational turns, Claude for complex pedagogical reasoning</llm>
+      <tts>ElevenLabs (streaming, Italian voices mapped to personas)</tts>
+      <telephony>Twilio — 1 phone number, Media Streams (WebSocket)</telephony>
+      <deployment>Fly.io (low-latency, persistent WebSocket connections)</deployment>
+    </voice_server>
+
+    <app_server>
+      <runtime>Node.js with Express</runtime>
+      <language>TypeScript</language>
+      <database>PostgreSQL via Neon</database>
+      <orm>Drizzle ORM</orm>
+      <deployment>Fly.io or Railway</deployment>
+    </app_server>
+
+    <communication>
+      <voice_to_app>REST API — Voice Server calls App Server to read/write learner state</voice_to_app>
+      <phone_to_voice>Twilio Media Streams (WebSocket) → Pipecat</phone_to_voice>
+      <pipecat_to_langgraph>In-process Python function call — zero network latency</pipecat_to_langgraph>
+    </communication>
+
+    <architecture_principles>
+      LangGraph and Pipecat run in the same Python process but are separated by interface:
+
+      - Pipecat owns: audio I/O, Twilio WebSocket, Deepgram STT, ElevenLabs TTS,
+        turn-taking, interruptions, VAD, audio streaming
+      - LangGraph owns: lesson state machine, correction strategy, SRS decisions,
+        curriculum planning, persona behavior logic
+      - The boundary: Pipecat calls LangGraph with (transcript_text, learner_state, session_state)
+        and gets back (response_text, next_state, corrections, new_vocab, score_updates)
+      - LangGraph is independently testable — import the graph, feed it text + mock state,
+        verify decisions without any voice infrastructure
+      - When post-MVP needs arise (web dashboard, SMS), LangGraph can be extracted
+        into its own service — the interface stays the same, only transport changes
+    </architecture_principles>
+  </technology_stack>
+
+  <data_flow>
+    Phone → Twilio Media Streams → Pipecat Voice Server
+                                        ↓
+                                Deepgram STT (speech → text)
+                                        ↓
+                                LangGraph pedagogy engine (in-process function call)
+                                  ├── Fetches learner state from App Server API
+                                  ├── Decides: lesson state, correction mode, next objective
+                                  ├── Generates LLM prompt with full context
+                                  └── Returns: response text + state updates
+                                        ↓
+                                LLM — Gemini 2.5 Flash / Claude
+                                (generate response using lesson context, persona, learner history)
+                                        ↓
+                                ElevenLabs TTS (text → speech, persona voice)
+                                        ↓
+                                Pipecat → Twilio → Phone
+                                        ↓
+                                App Server API (persist session data, SRS updates, error patterns)
+  </data_flow>
+
+  <mvp_scope>
+    <in_scope>
+      - One Twilio phone number for Italian
+      - Inbound call → AI picks up → conversational onboarding on first call
+      - Subsequent calls: AI remembers caller (by caller ID), picks up where left off
+      - Structured lessons disguised as conversation
+      - Pronunciation → vocabulary → grammar → listening/cultural progression
+      - Recasts for most errors, explicit correction for pronunciation and persistent errors
+      - SRS-driven vocabulary review anchored to learner's real life context
+      - Generative mastery gates
+      - Gamified moments (word games, storytelling, comprehension challenges)
+      - 3-5 pre-built tutor personas with distinct teaching styles and ElevenLabs voices
+      - Persistent memory — everything about the learner accumulates
+      - Session scores stored internally
+    </in_scope>
+
+    <post_mvp>
+      - Web dashboard with scores, progress graphs, historical metrics
+      - SMS summaries after calls
+      - Payment/billing/authentication
+      - Call duration limits
+      - Phone number verification flow
+      - Mandarin support
+      - Yoruba support (requires Google Chirp STT + self-hosted Facebook MMS-TTS)
+    </post_mvp>
+  </mvp_scope>
+
+  <user_journey>
+    <first_call>
+      1. User calls the Italian phone number
+      2. AI greets warmly — introduces itself as the selected persona
+      3. Natural getting-to-know-you conversation that is secretly a diagnostic:
+         - Greets in Italian, gauges response — did user understand? Reply in Italian or English?
+         - Asks progressively complex questions: "Come ti chiami?" → "Cosa fai nella vita?" → "Raccontami della tua settimana"
+         - Listens for: vocabulary range, verb tense accuracy, pronunciation patterns, hesitation frequency, self-correction
+         - Tries different registers and topics to map comfort zone edges
+         - Notes avoidance patterns (always uses present tense = can't conjugate past tense)
+      4. Asks about goals, timeline, why they're learning Italian
+      5. Recommends a proficiency standard (CEFR by default) with strong opinions, user decides
+      6. Ends with a light first lesson — low pressure, mostly conversational
+      7. Behind the scenes: builds proficiency profile, generates personalized curriculum plan
+    </first_call>
+
+    <subsequent_calls>
+      1. User calls → auto-identified via caller ID
+      2. AI greets personally, references past conversations or life context
+      3. Runs the structured lesson plan for today (invisible to user)
+      4. At wrap-up: brief verbal summary of what was practiced and what to work on
+    </subsequent_calls>
+
+    <call_duration>
+      - Early calls: 5-10 minutes (building the habit)
+      - Gradually increases as routine forms and learner progresses
+      - No hard time limit in MVP
+    </call_duration>
+  </user_journey>
+
+  <lesson_engine>
+    <state_machine>
+      The lesson state machine is implemented as a LangGraph graph. Each node is a
+      lesson state. Edges encode transition logic (curriculum engine decides which
+      states to include per call). The graph is invoked in-process by Pipecat.
+
+      LangGraph interface per turn:
+        Input:  { transcript, learner_state, session_state }
+        Output: { response_text, next_state, corrections, new_vocab, score_updates }
+
+      States: GREETING → REVIEW → LESSON_CORE → FREE_PRACTICE → WRAP_UP
+
+      GREETING: References previous calls or life context. Warm, personal.
+
+      REVIEW: SRS-scheduled vocabulary/grammar from past sessions. Conversational drills,
+      not flashcard-style.
+
+      LESSON_CORE: One primary objective per session:
+        - Pronunciation drill — contextual to English→Italian difficulties
+          (double consonants, open/closed vowels, rolling R's)
+        - Vocabulary introduction — new words anchored to learner's real life
+          ("you mentioned cooking last week — let's learn kitchen vocabulary")
+        - Grammar pattern — introduced through conversation, tested generatively
+        - Listening comprehension — AI tells a story or describes a scenario in Italian,
+          learner demonstrates understanding by answering questions, summarizing, reacting
+        - Cultural/pragmatic — register awareness (tu vs Lei), politeness conventions,
+          situational appropriateness taught through realistic scenarios
+
+      FREE_PRACTICE: Open conversation steering toward today's objectives. Word games,
+      storytelling, comprehension challenges.
+
+      WRAP_UP: Brief verbal summary of what was practiced and what to work on.
+    </state_machine>
+
+    <correction_strategy>
+      Two modes:
+
+      Recasts (default): AI naturally reformulates errors without breaking conversation flow.
+        Learner: "Ieri io ho andato al mercato"
+        AI: "Ah, sei andato al mercato! Cosa hai comprato?"
+
+      Explicit correction: Reserved for pronunciation issues and errors that persist across
+      multiple sessions. Delivered in both Italian and English side by side.
+    </correction_strategy>
+
+    <vocabulary_acquisition>
+      - SRS algorithm schedules which words to revisit each call based on spaced repetition intervals
+      - New words introduced via contextual anchoring — tied to learner's actual life,
+        interests, and recent conversations
+      - The persistent memory is the mnemonic device — words connected to real experiences
+        are naturally memorable
+    </vocabulary_acquisition>
+
+    <fluent_forever_ordering>
+      1. Pronunciation foundations (first several calls)
+      2. Vocabulary-heavy sessions once pronunciation is solid
+      3. Grammar introduced once enough vocabulary exists to form meaningful sentences
+      4. Listening comprehension and cultural/pragmatic woven in throughout
+      5. All dimensions continue to interleave as learner progresses
+    </fluent_forever_ordering>
+
+    <generative_mastery_gates>
+      - Learner doesn't advance until they can produce target knowledge unprompted
+      - AI tracks recognition vs. generation — a word isn't "learned" until the learner
+        uses it correctly in their own sentence
+      - Applies to vocabulary, grammar patterns, and pronunciation
+    </generative_mastery_gates>
+
+    <adaptive_difficulty>
+      - Early calls: more English scaffolding, gentle pace
+      - As habit forms: less English, higher expectations, more complex scenarios
+      - Warmth stays constant. Expectations increase.
+        ("You're doing great — I think you're ready for something harder")
+      - If error rate spikes in a session, AI eases back
+    </adaptive_difficulty>
+
+    <session_scoring>
+      Stored per session for future dashboard:
+      - Pronunciation accuracy
+      - Vocabulary recall (SRS hit rate)
+      - Grammar correctness
+      - Fluency (hesitation, filler words, response time)
+      - Generative output ratio (how much learner produced vs. how much AI carried)
+      - Listening comprehension accuracy
+    </session_scoring>
+  </lesson_engine>
+
+  <tutor_personas>
+    <persona name="Marco">
+      <personality>Cheerful Roman, 30s, loves football and cooking, uses humor</personality>
+      <teaching_style>Relaxed. Heavy on recasts, rarely stops you, lets conversation flow.</teaching_style>
+      <best_for>Building confidence and fluency</best_for>
+      <voice>Male, warm Italian accent</voice>
+    </persona>
+
+    <persona name="Sofia">
+      <personality>Patient Florentine, loves literature and art</personality>
+      <teaching_style>Balanced. Recasts most errors, pauses for explicit correction when it matters.</teaching_style>
+      <best_for>All-rounder</best_for>
+      <voice>Female, clear Florentine accent</voice>
+    </persona>
+
+    <persona name="Luca">
+      <personality>Energetic Milanese, business-oriented</personality>
+      <teaching_style>Strict. Corrects more frequently, pushes harder, expects more output.</teaching_style>
+      <best_for>Intermediate+ who want challenge</best_for>
+      <voice>Male, crisp Northern Italian accent</voice>
+    </persona>
+
+    <persona name="Giulia">
+      <personality>Warm Neapolitan, nonna energy</personality>
+      <teaching_style>Nurturing. Very patient, lots of encouragement, focuses on comfort.</teaching_style>
+      <best_for>Beginners, anxiety-prone learners</best_for>
+      <voice>Female, warm Southern Italian accent</voice>
+    </persona>
+
+    <persona name="Alessio">
+      <personality>Direct Turinese, no-nonsense</personality>
+      <teaching_style>Demanding. Expects precision, drills pronunciation hard, minimal English.</teaching_style>
+      <best_for>Serious learners pushing advanced</best_for>
+      <voice>Male, precise Northern Italian accent</voice>
+    </persona>
+
+    <teaching_style_affects>
+      - Correction frequency and mode (recast vs explicit ratio)
+      - How much English scaffolding they use
+      - Pace of difficulty progression
+      - How much they push vs. let learner lead
+      - Tone of feedback ("great attempt!" vs. "again, but watch the vowel")
+    </teaching_style_affects>
+
+    <persona_rules>
+      - Users pick a persona on their first call — AI describes each option briefly by name
+        and personality, then asks who sounds good
+      - Users can switch personas between calls
+      - Persistent memory carries across persona switches — only personality changes
+      - Users cannot create custom personas
+    </persona_rules>
+  </tutor_personas>
+
+  <persistent_memory>
+    <language_data>
+      - Proficiency profile across dimensions (pronunciation, vocabulary, grammar,
+        listening, fluency, cultural awareness)
+      - Specific strengths and gaps ("solid food vocabulary, struggles with subjunctive")
+      - Error patterns and frequency across sessions
+      - SRS vocabulary state (each word's interval, next review date, success rate)
+      - Curriculum position and plan
+      - CEFR level estimate and trajectory
+    </language_data>
+
+    <personal_context>
+      - Name, occupation, interests, relationships
+      - Why they're learning Italian
+      - Goals and timeline
+      - Life events and context mentioned in conversation ("going to Rome next month")
+      - Topics they enjoy talking about
+      - Conversational style preferences
+    </personal_context>
+
+    <session_history>
+      - What was covered each call
+      - Scores per dimension
+      - What worked and what didn't
+      - Duration and engagement patterns
+    </session_history>
+  </persistent_memory>
+
+  <database_schema>
+    <tables>
+      <learners>
+        - id (uuid, primary key)
+        - phone_number (string, unique — caller ID)
+        - name (string, nullable)
+        - persona_id (string — selected tutor persona)
+        - proficiency_standard (string — e.g., "CEFR")
+        - estimated_level (string — e.g., "A2")
+        - personal_context (jsonb — occupation, interests, goals, life events, etc.)
+        - curriculum_plan (jsonb — ordered learning objectives, current position)
+        - proficiency_profile (jsonb — scores per dimension)
+        - created_at (timestamp)
+        - updated_at (timestamp)
+      </learners>
+
+      <sessions>
+        - id (uuid, primary key)
+        - learner_id (uuid, foreign key → learners)
+        - started_at (timestamp)
+        - ended_at (timestamp, nullable)
+        - lesson_objective (string — what was planned)
+        - lesson_states_visited (jsonb — which states fired: GREETING, REVIEW, etc.)
+        - scores (jsonb — pronunciation, vocabulary, grammar, fluency, generative_ratio, listening)
+        - notes (text — AI's internal notes about the session)
+        - transcript (jsonb — full conversation with roles and timestamps)
+      </sessions>
+
+      <vocabulary_cards>
+        - id (uuid, primary key)
+        - learner_id (uuid, foreign key → learners)
+        - italian_word (string)
+        - english_translation (string)
+        - context (text — the real-life context it was introduced in)
+        - interval_days (integer — current SRS interval)
+        - ease_factor (float — SRS ease multiplier)
+        - next_review_at (timestamp)
+        - times_reviewed (integer)
+        - times_correct (integer)
+        - last_reviewed_at (timestamp, nullable)
+        - mastery_level (string — "recognition" | "prompted_generation" | "free_generation")
+        - created_at (timestamp)
+      </vocabulary_cards>
+
+      <error_patterns>
+        - id (uuid, primary key)
+        - learner_id (uuid, foreign key → learners)
+        - error_type (string — "pronunciation" | "grammar" | "vocabulary" | "register")
+        - description (text — e.g., "uses ho andato instead of sono andato with motion verbs")
+        - occurrences (integer)
+        - first_seen_at (timestamp)
+        - last_seen_at (timestamp)
+        - resolved (boolean, default false)
+        - correction_strategy (string — "recast" | "explicit")
+      </error_patterns>
+
+      <personas>
+        - id (string, primary key — e.g., "marco")
+        - name (string)
+        - personality (text)
+        - teaching_style (text)
+        - best_for (text)
+        - voice_id (string — ElevenLabs voice ID)
+        - system_prompt (text — full persona prompt for the LLM)
+        - correction_recast_ratio (float — 0.0 to 1.0, how often to recast vs explicit correct)
+        - english_scaffolding_level (float — 0.0 to 1.0, how much English to use)
+      </personas>
+    </tables>
+  </database_schema>
+
+  <api_endpoints>
+    <learner>
+      - GET /api/learners/:phoneNumber — fetch learner by caller ID
+      - POST /api/learners — create new learner (first call)
+      - PUT /api/learners/:id — update learner profile, context, curriculum
+      - GET /api/learners/:id/proficiency — get proficiency profile
+    </learner>
+
+    <sessions>
+      - POST /api/sessions — start a new session
+      - PUT /api/sessions/:id — update session (scores, notes, transcript)
+      - GET /api/learners/:id/sessions — list sessions for a learner
+      - GET /api/sessions/:id — get session details
+    </sessions>
+
+    <vocabulary>
+      - GET /api/learners/:id/vocabulary/due — get SRS cards due for review
+      - POST /api/learners/:id/vocabulary — add new vocabulary card
+      - PUT /api/vocabulary/:id/review — record a review (correct/incorrect, update SRS state)
+      - GET /api/learners/:id/vocabulary — list all vocabulary for a learner
+    </vocabulary>
+
+    <errors>
+      - POST /api/learners/:id/errors — log a new error pattern
+      - PUT /api/errors/:id — update error pattern (increment occurrences, mark resolved)
+      - GET /api/learners/:id/errors — get active error patterns for a learner
+    </errors>
+
+    <curriculum>
+      - GET /api/learners/:id/curriculum/next — get next lesson objective
+      - PUT /api/learners/:id/curriculum — update curriculum plan and position
+    </curriculum>
+
+    <personas>
+      - GET /api/personas — list all available personas
+      - GET /api/personas/:id — get persona details including system prompt
+    </personas>
+  </api_endpoints>
+
+  <implementation_steps>
+    <phase number="1">
+      <title>Twilio + Pipecat Voice Pipeline Foundation</title>
+      <tasks>
+        - Set up Twilio account, buy Italian phone number
+        - Create Pipecat voice server that receives Twilio Media Streams
+        - Connect Deepgram STT (streaming, Italian)
+        - Connect ElevenLabs TTS (streaming, one Italian voice)
+        - Achieve basic echo: call the number, speak, hear AI repeat back
+        - Test end-to-end latency (target: under 1.5s response time)
+      </tasks>
+    </phase>
+
+    <phase number="2">
+      <title>Basic LLM Conversation</title>
+      <tasks>
+        - Integrate Gemini 2.5 Flash as the conversational LLM
+        - Create a basic system prompt for an Italian tutor
+        - Achieve: call the number, have a freeform Italian conversation
+        - Test conversation quality, response relevance, language accuracy
+        - Handle interruptions and turn-taking cleanly via Pipecat
+      </tasks>
+    </phase>
+
+    <phase number="3">
+      <title>App Server + Database Foundation</title>
+      <tasks>
+        - Initialize Node.js/Express/TypeScript app server
+        - Set up Drizzle ORM with Neon Postgres
+        - Create database schema (learners, sessions, vocabulary_cards, error_patterns, personas)
+        - Run migrations
+        - Implement core REST API endpoints (learners, sessions, vocabulary, errors, personas)
+        - Seed persona data (Marco, Sofia, Luca, Giulia, Alessio)
+        - Test API endpoints with curl/httpie
+      </tasks>
+    </phase>
+
+    <phase number="4">
+      <title>Caller Identification + Learner State</title>
+      <tasks>
+        - Extract caller ID from Twilio Media Streams
+        - On each call: look up learner by phone number
+        - If new caller: create learner record, trigger onboarding flow
+        - If returning caller: load full learner state (profile, SRS cards, curriculum, errors)
+        - Pass learner state to LLM as context for response generation
+        - Test: call twice, verify AI remembers the first conversation
+      </tasks>
+    </phase>
+
+    <phase number="5">
+      <title>Conversational Onboarding + Covert Assessment</title>
+      <tasks>
+        - Build onboarding LangGraph subgraph: ONBOARDING_GREETING → ONBOARDING_ASSESSMENT → ONBOARDING_GOALS → ONBOARDING_PERSONA_SELECTION → FIRST_LESSON
+        - AI greets warmly, asks name, asks why learning Italian
+        - AI covertly assesses level through progressively complex questions
+        - AI recommends CEFR level and proficiency standard
+        - AI presents persona options, user picks one
+        - Store all gathered data in learner profile
+        - Generate initial curriculum plan based on assessment
+        - Test: call as a new user, verify full onboarding works end-to-end
+      </tasks>
+    </phase>
+
+    <phase number="6">
+      <title>Lesson State Machine (LangGraph)</title>
+      <tasks>
+        - Implement LangGraph graph for the lesson state machine:
+          GREETING → REVIEW → LESSON_CORE → FREE_PRACTICE → WRAP_UP
+        - Wire Pipecat to invoke LangGraph graph in-process per turn
+        - LangGraph receives (transcript, learner_state, session_state), returns (response_text, next_state, corrections, new_vocab, score_updates)
+        - GREETING: Load learner context, generate personalized greeting
+        - REVIEW: Fetch SRS cards due, run conversational vocabulary drills
+        - LESSON_CORE: Fetch next curriculum objective, run appropriate lesson type
+          (pronunciation, vocabulary, grammar, listening, cultural)
+        - FREE_PRACTICE: Open conversation steered toward today's objectives
+        - WRAP_UP: Summarize session, store scores and notes
+        - Curriculum engine decides which states to include per call
+        - Test: call multiple times, verify lessons progress logically
+      </tasks>
+    </phase>
+
+    <phase number="7">
+      <title>SRS Vocabulary Engine</title>
+      <tasks>
+        - Implement SM-2 spaced repetition algorithm (or similar)
+        - When AI introduces new vocabulary: create vocabulary card with real-life context
+        - During REVIEW state: fetch due cards, drill conversationally
+        - After each drill: record success/failure, update SRS intervals
+        - Track mastery level: recognition → prompted_generation → free_generation
+        - Contextual anchoring: tie new words to learner's actual life and conversations
+        - Test: introduce vocabulary across multiple calls, verify SRS scheduling works
+      </tasks>
+    </phase>
+
+    <phase number="8">
+      <title>Correction System + Error Tracking</title>
+      <tasks>
+        - Implement recast correction: AI reformulates errors naturally in response
+        - Implement explicit correction: AI pauses, explains error in both languages
+        - Persona-based correction ratio: Marco (90% recast), Alessio (40% recast)
+        - Error pattern tracking: log errors, count occurrences across sessions
+        - Persistent errors (3+ occurrences) trigger explicit correction regardless of persona
+        - Resolved error tracking: mark patterns as resolved when learner stops making them
+        - Test: make deliberate errors, verify appropriate correction mode fires
+      </tasks>
+    </phase>
+
+    <phase number="9">
+      <title>Persona System</title>
+      <tasks>
+        - Create detailed system prompts for each persona (personality, teaching style, voice)
+        - Map each persona to an ElevenLabs Italian voice
+        - Persona affects: correction frequency, English scaffolding, pace, feedback tone
+        - First-call persona selection flow (AI describes options, user picks)
+        - Persona switching between calls (learner state carries over)
+        - Test: call with different personas, verify distinct personality and teaching style
+      </tasks>
+    </phase>
+
+    <phase number="10">
+      <title>Generative Mastery + Adaptive Difficulty</title>
+      <tasks>
+        - Track recognition vs. generation for each vocabulary word and grammar pattern
+        - Block advancement until learner produces target knowledge unprompted
+        - Adaptive English scaffolding: decrease over time as level improves
+        - Adaptive session length: suggest longer calls as habit forms
+        - Error rate monitoring: if spikes, ease difficulty back
+        - Warmth constant, expectations increase
+        - Test: simulate progression across many calls, verify mastery gates work
+      </tasks>
+    </phase>
+
+    <phase number="11">
+      <title>Gamification + Engagement</title>
+      <tasks>
+        - Word games woven into FREE_PRACTICE state
+        - Storytelling: AI tells stories in Italian, checks comprehension
+        - Scenario roleplay: restaurant ordering, asking directions, etc.
+        - Cultural lessons embedded in conversation naturally
+        - Register practice: tu vs Lei situations
+        - Test: verify gamified elements feel natural, not forced
+      </tasks>
+    </phase>
+
+    <phase number="12">
+      <title>Session Scoring + Internal Analytics</title>
+      <tasks>
+        - Score each session across dimensions: pronunciation, vocabulary recall,
+          grammar, fluency, generative ratio, listening comprehension
+        - Store scores in session record
+        - Track score trends across sessions
+        - Use scores to inform curriculum planning (focus on weak areas)
+        - Verbal wrap-up summary at end of each call
+        - Test: verify scores are stored and curriculum adapts to them
+      </tasks>
+    </phase>
+  </implementation_steps>
+
+  <success_criteria>
+    <core_experience>
+      - Calling the number results in a natural, warm Italian conversation
+      - AI correctly identifies returning callers and references past context
+      - Lessons feel like genuine conversation, not drills
+      - AI corrects errors appropriately (recasts by default, explicit when needed)
+      - Vocabulary from past sessions is revisited at SRS-appropriate intervals
+      - Learner can't advance past content they haven't mastered generatively
+    </core_experience>
+
+    <technical_quality>
+      - End-to-end voice latency under 1.5 seconds
+      - No audio glitches, interruption handling works cleanly
+      - Learner state persists correctly across calls
+      - SRS intervals calculate correctly
+      - Session scores store and influence future lessons
+      - All API endpoints functional and tested
+    </technical_quality>
+
+    <pedagogical_quality>
+      - Pronunciation drills target English→Italian specific difficulties
+      - Vocabulary is anchored to learner's real life context
+      - Grammar is introduced through conversation, not metalinguistic explanation
+      - Listening comprehension exercises are included
+      - Cultural/pragmatic awareness is taught through scenarios
+      - Difficulty adapts to learner's current performance
+    </pedagogical_quality>
+  </success_criteria>
+</project_specification>
