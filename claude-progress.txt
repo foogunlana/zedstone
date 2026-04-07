@@ -1,0 +1,38 @@
+# Zedstone Progress Notes
+
+## Session 1 — 2026-04-07
+
+### What was accomplished:
+- Created full project specification (app_spec.txt)
+- Created autonomous coding harness (initializer_prompt.md, coding_prompt.md)
+- Created feature_list.json with 71 test cases across 12 phases
+- Created init.sh setup script with --test mode
+- Created test utilities (test_api.sh, test_voice_pipeline.sh, verify_feature.sh)
+- Scaffolded App Server (Node.js/Express/TypeScript/Drizzle):
+  - Database schema (learners, sessions, vocabulary_cards, error_patterns, personas)
+  - All REST API routes (learners, sessions, vocabulary, errors, curriculum, personas)
+  - Persona seed data (Marco, Sofia, Luca, Giulia, Alessio)
+- Scaffolded Voice Server (Python/Pipecat/LangGraph):
+  - Pipecat main entry point with Twilio WebSocket handler
+  - Pipeline setup (Deepgram STT → LangGraph → ElevenLabs TTS)
+  - LangGraph lesson graph (greeting, review, lesson_core, free_practice, wrap_up)
+  - LangGraph onboarding graph (greeting, assessment, goals, persona_selection)
+  - Service clients (app_client, stt, tts, llm)
+  - Persona prompts for all 5 personas
+
+### Current status:
+- 0/71 features passing (0%)
+- Phase 1-3 code scaffolded but not yet tested against real APIs
+
+### What to work on next:
+1. Verify App Server compiles and starts (Phase 3 features)
+2. Run database migrations against Neon Postgres
+3. Run API smoke tests
+4. Verify Voice Server starts with Pipecat
+5. Connect to Twilio and test basic call flow (Phase 1)
+
+### Known issues:
+- App Server not yet tested — may have TypeScript compilation errors
+- Voice Server not yet tested — Pipecat API may have changed
+- No .env file created yet — API keys needed
+- ElevenLabs voice IDs are placeholders

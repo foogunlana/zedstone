@@ -1,0 +1,7 @@
+pipecat-ai[deepgram,elevenlabs,google]
+twilio
+langgraph
+langchain-google-genai
+langchain-anthropic
+httpx
+python-dotenv

@@ -1,0 +1,1044 @@
+[
+  {
+    "id": 1,
+    "phase": 1,
+    "category": "functional",
+    "description": "Twilio webhook endpoint responds to incoming calls and establishes WebSocket connection",
+    "steps": [
+      "Configure Twilio phone number with webhook URL",
+      "Call the number",
+      "Verify Twilio connects to Voice Server WebSocket",
+      "Check server logs for connection event"
+    ],
+    "verification": "curl the /health endpoint; check Twilio console for successful webhook delivery",
+    "passes": false
+  },
+  {
+    "id": 2,
+    "phase": 1,
+    "category": "functional",
+    "description": "Deepgram STT transcribes Italian speech from phone call audio",
+    "steps": [
+      "Call the number and speak Italian",
+      "Check server logs for Deepgram transcription output",
+      "Verify transcription is in Italian (not English)",
+      "Verify streaming partial results appear"
+    ],
+    "verification": "Check voice-server logs for Deepgram transcription events during a test call",
+    "passes": false
+  },
+  {
+    "id": 3,
+    "phase": 1,
+    "category": "functional",
+    "description": "ElevenLabs TTS generates Italian speech and plays it back through the phone call",
+    "steps": [
+      "Call the number",
+      "Send a test text to TTS pipeline",
+      "Verify caller hears Italian speech",
+      "Verify voice quality is clear and natural"
+    ],
+    "verification": "Make a test call, listen for TTS audio output",
+    "passes": false
+  },
+  {
+    "id": 4,
+    "phase": 1,
+    "category": "functional",
+    "description": "Full voice pipeline round-trip: speak Italian → hear AI response in Italian",
+    "steps": [
+      "Call the number",
+      "Speak a simple Italian phrase",
+      "Verify Deepgram transcribes it",
+      "Verify LLM generates a response",
+      "Verify ElevenLabs speaks the response",
+      "Verify caller hears the response"
+    ],
+    "verification": "End-to-end test call with measured round-trip time",
+    "passes": false
+  },
+  {
+    "id": 5,
+    "phase": 1,
+    "category": "functional",
+    "description": "Voice pipeline latency is under 1.5 seconds from end of speech to start of response",
+    "steps": [
+      "Call the number",
+      "Speak a short phrase",
+      "Measure time from silence detection to first audio response",
+      "Verify latency is under 1500ms"
+    ],
+    "verification": "Log timestamps at STT completion and TTS first byte; compute delta",
+    "passes": false
+  },
+  {
+    "id": 6,
+    "phase": 1,
+    "category": "functional",
+    "description": "Voice Server /health endpoint returns 200 OK",
+    "steps": [
+      "Start the voice server",
+      "GET /health",
+      "Verify 200 status and JSON response"
+    ],
+    "verification": "curl http://localhost:8000/health",
+    "passes": false
+  },
+  {
+    "id": 7,
+    "phase": 2,
+    "category": "functional",
+    "description": "LLM generates coherent Italian conversation responses",
+    "steps": [
+      "Call the number",
+      "Say 'Ciao, come stai?'",
+      "Verify AI responds in Italian",
+      "Verify response is contextually appropriate",
+      "Continue 2-3 more turns to verify coherence"
+    ],
+    "verification": "Test call with Italian greetings; check transcript logs for coherent exchange",
+    "passes": false
+  },
+  {
+    "id": 8,
+    "phase": 2,
+    "category": "functional",
+    "description": "AI handles turn-taking cleanly without cutting off the caller",
+    "steps": [
+      "Call the number and speak a long sentence",
+      "Verify AI waits for you to finish before responding",
+      "Interrupt the AI mid-response",
+      "Verify AI stops speaking and listens"
+    ],
+    "verification": "Test call focusing on interruption handling; check Pipecat VAD logs",
+    "passes": false
+  },
+  {
+    "id": 9,
+    "phase": 2,
+    "category": "functional",
+    "description": "AI responds in mixed Italian/English when learner uses English",
+    "steps": [
+      "Call and speak in English",
+      "Verify AI responds with some English scaffolding",
+      "Switch to Italian mid-conversation",
+      "Verify AI adjusts language mix"
+    ],
+    "verification": "Test call mixing languages; review transcript for appropriate code-switching",
+    "passes": false
+  },
+  {
+    "id": 10,
+    "phase": 3,
+    "category": "functional",
+    "description": "App Server /health endpoint returns 200 OK",
+    "steps": [
+      "Start the app server",
+      "GET /api/health",
+      "Verify 200 status"
+    ],
+    "verification": "curl http://localhost:3000/api/health",
+    "passes": false
+  },
+  {
+    "id": 11,
+    "phase": 3,
+    "category": "functional",
+    "description": "Database schema creates all tables via Drizzle migration",
+    "steps": [
+      "Run database migrations",
+      "Verify learners table exists",
+      "Verify sessions table exists",
+      "Verify vocabulary_cards table exists",
+      "Verify error_patterns table exists",
+      "Verify personas table exists"
+    ],
+    "verification": "Run migrations; query information_schema.tables for all 5 tables",
+    "passes": false
+  },
+  {
+    "id": 12,
+    "phase": 3,
+    "category": "functional",
+    "description": "Persona seed data is present in database",
+    "steps": [
+      "Run seed script",
+      "GET /api/personas",
+      "Verify 5 personas returned: Marco, Sofia, Luca, Giulia, Alessio",
+      "Verify each has name, teaching_style, voice_id, system_prompt"
+    ],
+    "verification": "curl http://localhost:3000/api/personas | jq length (should be 5)",
+    "passes": false
+  },
+  {
+    "id": 13,
+    "phase": 3,
+    "category": "functional",
+    "description": "POST /api/learners creates a new learner record",
+    "steps": [
+      "POST /api/learners with phone_number",
+      "Verify 201 status",
+      "Verify response contains id and phone_number",
+      "GET /api/learners/:phoneNumber and verify record exists"
+    ],
+    "verification": "curl -X POST http://localhost:3000/api/learners -d '{\"phone_number\":\"+1234567890\"}'",
+    "passes": false
+  },
+  {
+    "id": 14,
+    "phase": 3,
+    "category": "functional",
+    "description": "GET /api/learners/:phoneNumber returns learner by phone number",
+    "steps": [
+      "Create a learner",
+      "GET /api/learners/:phoneNumber",
+      "Verify correct learner returned",
+      "Try non-existent number, verify 404"
+    ],
+    "verification": "curl http://localhost:3000/api/learners/+1234567890",
+    "passes": false
+  },
+  {
+    "id": 15,
+    "phase": 3,
+    "category": "functional",
+    "description": "PUT /api/learners/:id updates learner fields",
+    "steps": [
+      "Create a learner",
+      "PUT /api/learners/:id with name and personal_context",
+      "Verify 200 status",
+      "GET learner and verify fields updated"
+    ],
+    "verification": "curl -X PUT http://localhost:3000/api/learners/:id -d '{\"name\":\"Test\",\"personal_context\":{\"goal\":\"travel\"}}'",
+    "passes": false
+  },
+  {
+    "id": 16,
+    "phase": 3,
+    "category": "functional",
+    "description": "POST /api/sessions creates a new session linked to a learner",
+    "steps": [
+      "Create a learner",
+      "POST /api/sessions with learner_id",
+      "Verify 201 status",
+      "Verify session has started_at timestamp"
+    ],
+    "verification": "curl -X POST http://localhost:3000/api/sessions -d '{\"learner_id\":\"...\"}'",
+    "passes": false
+  },
+  {
+    "id": 17,
+    "phase": 3,
+    "category": "functional",
+    "description": "GET /api/sessions/learner/:learnerId returns sessions for a learner",
+    "steps": [
+      "Create learner and 2 sessions",
+      "GET /api/sessions/learner/:learnerId",
+      "Verify both sessions returned",
+      "Verify ordered by started_at"
+    ],
+    "verification": "curl http://localhost:3000/api/sessions/learner/:id",
+    "passes": false
+  },
+  {
+    "id": 18,
+    "phase": 3,
+    "category": "functional",
+    "description": "POST /api/vocabulary/learner/:learnerId creates a vocabulary card",
+    "steps": [
+      "Create a learner",
+      "POST vocabulary card with italian_word, english_translation, context",
+      "Verify 201 status",
+      "Verify card has default SRS values (interval_days=1, ease_factor=2.5)"
+    ],
+    "verification": "curl -X POST http://localhost:3000/api/vocabulary/learner/:id -d '{\"italian_word\":\"ciao\",\"english_translation\":\"hello\",\"context\":\"greeting\"}'",
+    "passes": false
+  },
+  {
+    "id": 19,
+    "phase": 3,
+    "category": "functional",
+    "description": "GET /api/vocabulary/learner/:learnerId/due returns cards due for review",
+    "steps": [
+      "Create learner and vocabulary card with next_review_at in the past",
+      "GET /api/vocabulary/learner/:learnerId/due",
+      "Verify the card is returned",
+      "Create card with next_review_at in the future",
+      "Verify future card is NOT returned"
+    ],
+    "verification": "curl http://localhost:3000/api/vocabulary/learner/:id/due",
+    "passes": false
+  },
+  {
+    "id": 20,
+    "phase": 3,
+    "category": "functional",
+    "description": "PUT /api/vocabulary/:id/review updates SRS state correctly on success",
+    "steps": [
+      "Create a vocabulary card (interval=1, ease=2.5)",
+      "PUT /api/vocabulary/:id/review with correct=true",
+      "Verify interval increased (1 * 2.5 = 2.5, rounded)",
+      "Verify times_reviewed incremented",
+      "Verify times_correct incremented",
+      "Verify next_review_at moved forward"
+    ],
+    "verification": "curl -X PUT http://localhost:3000/api/vocabulary/:id/review -d '{\"correct\":true}'",
+    "passes": false
+  },
+  {
+    "id": 21,
+    "phase": 3,
+    "category": "functional",
+    "description": "PUT /api/vocabulary/:id/review resets SRS state on failure",
+    "steps": [
+      "Create a vocabulary card with interval=5",
+      "PUT /api/vocabulary/:id/review with correct=false",
+      "Verify interval reset to 1",
+      "Verify times_reviewed incremented",
+      "Verify times_correct NOT incremented"
+    ],
+    "verification": "curl -X PUT http://localhost:3000/api/vocabulary/:id/review -d '{\"correct\":false}'",
+    "passes": false
+  },
+  {
+    "id": 22,
+    "phase": 3,
+    "category": "functional",
+    "description": "POST /api/errors/learner/:learnerId logs a new error pattern",
+    "steps": [
+      "Create a learner",
+      "POST error pattern with error_type and description",
+      "Verify 201 status",
+      "Verify occurrences defaults to 1"
+    ],
+    "verification": "curl -X POST http://localhost:3000/api/errors/learner/:id -d '{\"error_type\":\"grammar\",\"description\":\"uses ho andato instead of sono andato\"}'",
+    "passes": false
+  },
+  {
+    "id": 23,
+    "phase": 3,
+    "category": "functional",
+    "description": "GET /api/errors/learner/:learnerId returns only active (unresolved) errors",
+    "steps": [
+      "Create learner and 2 error patterns",
+      "Mark one as resolved",
+      "GET /api/errors/learner/:learnerId",
+      "Verify only unresolved error returned"
+    ],
+    "verification": "curl http://localhost:3000/api/errors/learner/:id",
+    "passes": false
+  },
+  {
+    "id": 24,
+    "phase": 3,
+    "category": "functional",
+    "description": "GET /api/personas returns all 5 personas with full details",
+    "steps": [
+      "GET /api/personas",
+      "Verify 5 personas returned",
+      "Verify each has: id, name, personality, teaching_style, best_for, voice_id, system_prompt, correction_recast_ratio, english_scaffolding_level"
+    ],
+    "verification": "curl http://localhost:3000/api/personas | jq '.[0] | keys'",
+    "passes": false
+  },
+  {
+    "id": 25,
+    "phase": 3,
+    "category": "functional",
+    "description": "GET /api/personas/:id returns a single persona",
+    "steps": [
+      "GET /api/personas/marco",
+      "Verify Marco's details returned",
+      "GET /api/personas/nonexistent",
+      "Verify 404"
+    ],
+    "verification": "curl http://localhost:3000/api/personas/marco",
+    "passes": false
+  },
+  {
+    "id": 26,
+    "phase": 3,
+    "category": "functional",
+    "description": "GET /api/curriculum/learner/:learnerId/next returns next lesson objective",
+    "steps": [
+      "Create learner with a curriculum_plan containing ordered objectives",
+      "GET /api/curriculum/learner/:learnerId/next",
+      "Verify first uncompleted objective returned"
+    ],
+    "verification": "curl http://localhost:3000/api/curriculum/learner/:id/next",
+    "passes": false
+  },
+  {
+    "id": 27,
+    "phase": 4,
+    "category": "functional",
+    "description": "Voice Server extracts caller ID from Twilio Media Streams start event",
+    "steps": [
+      "Call the number",
+      "Check voice-server logs for extracted phone number",
+      "Verify phone number matches caller"
+    ],
+    "verification": "Check voice-server logs during test call for 'caller_id' or 'phone_number' field",
+    "passes": false
+  },
+  {
+    "id": 28,
+    "phase": 4,
+    "category": "functional",
+    "description": "New caller triggers learner creation via App Server API",
+    "steps": [
+      "Call from a new phone number",
+      "Check voice-server logs for POST /api/learners call",
+      "Verify new learner record created in database",
+      "Verify AI enters onboarding flow"
+    ],
+    "verification": "Call from new number; curl /api/learners/:phoneNumber to verify record exists",
+    "passes": false
+  },
+  {
+    "id": 29,
+    "phase": 4,
+    "category": "functional",
+    "description": "Returning caller loads existing learner state from App Server",
+    "steps": [
+      "Call the number (first call creates learner)",
+      "Hang up",
+      "Call again from same number",
+      "Verify voice-server fetches existing learner state",
+      "Verify AI references previous conversation"
+    ],
+    "verification": "Two test calls from same number; check logs for GET /api/learners/:phone on second call",
+    "passes": false
+  },
+  {
+    "id": 30,
+    "phase": 4,
+    "category": "integration",
+    "description": "Learner state is passed to LangGraph as context for response generation",
+    "steps": [
+      "Create learner with name and personal_context via API",
+      "Call from that learner's number",
+      "Verify AI uses learner's name in greeting",
+      "Verify AI references personal context",
+      "Check logs for LangGraph input containing learner_state"
+    ],
+    "verification": "Set learner name='Test User' via API; call and verify AI says the name",
+    "passes": false
+  },
+  {
+    "id": 31,
+    "phase": 5,
+    "category": "functional",
+    "description": "First call onboarding: AI greets warmly and asks learner's name",
+    "steps": [
+      "Call from a new number",
+      "Verify AI greets in Italian with some English",
+      "Verify AI asks for your name",
+      "Say your name",
+      "Verify AI acknowledges and uses your name"
+    ],
+    "verification": "Test call from new number; check transcript for name exchange",
+    "passes": false
+  },
+  {
+    "id": 32,
+    "phase": 5,
+    "category": "functional",
+    "description": "Onboarding covertly assesses level through progressively complex questions",
+    "steps": [
+      "Call from a new number, complete name exchange",
+      "Verify AI asks simple Italian question first",
+      "Respond in Italian",
+      "Verify AI increases question complexity",
+      "Respond with limited vocabulary",
+      "Verify AI notes avoidance patterns",
+      "Check learner profile for estimated_level after call"
+    ],
+    "verification": "Test call; check /api/learners/:phone for estimated_level being set",
+    "passes": false
+  },
+  {
+    "id": 33,
+    "phase": 5,
+    "category": "functional",
+    "description": "Onboarding asks about goals and recommends CEFR standard",
+    "steps": [
+      "Complete onboarding name and assessment",
+      "Verify AI asks why you're learning Italian",
+      "Respond with a goal",
+      "Verify AI recommends CEFR with explanation",
+      "Verify goal stored in personal_context"
+    ],
+    "verification": "Test call; check /api/learners/:phone for personal_context.goal",
+    "passes": false
+  },
+  {
+    "id": 34,
+    "phase": 5,
+    "category": "functional",
+    "description": "Onboarding presents persona options and user picks one",
+    "steps": [
+      "Complete assessment and goals",
+      "Verify AI describes available personas",
+      "Say a persona name (e.g., 'Marco')",
+      "Verify persona_id saved to learner record",
+      "Verify AI switches to that persona's personality"
+    ],
+    "verification": "Test call; check /api/learners/:phone for persona_id being set",
+    "passes": false
+  },
+  {
+    "id": 35,
+    "phase": 5,
+    "category": "functional",
+    "description": "Onboarding generates initial curriculum plan based on assessment",
+    "steps": [
+      "Complete full onboarding (name, assessment, goals, persona)",
+      "Check learner record for curriculum_plan",
+      "Verify plan starts with pronunciation objectives",
+      "Verify plan has ordered sequence of learning objectives",
+      "Verify plan reflects estimated level"
+    ],
+    "verification": "Test call; check /api/learners/:phone for curriculum_plan being populated",
+    "passes": false
+  },
+  {
+    "id": 36,
+    "phase": 5,
+    "category": "integration",
+    "description": "Full onboarding end-to-end: new caller → name → assessment → goals → persona → first lesson → data persisted",
+    "steps": [
+      "Call from new number",
+      "Complete name exchange",
+      "Have assessment conversation (answer Italian questions)",
+      "Share learning goals",
+      "Pick a persona",
+      "Have a short first lesson",
+      "Hang up",
+      "Verify all data persisted: name, estimated_level, personal_context, persona_id, curriculum_plan, session record with transcript"
+    ],
+    "verification": "Full test call; verify all fields populated via API after call ends",
+    "passes": false
+  },
+  {
+    "id": 37,
+    "phase": 6,
+    "category": "functional",
+    "description": "LangGraph lesson graph GREETING state generates personalized greeting",
+    "steps": [
+      "Import lesson graph in test",
+      "Invoke with mock learner_state (name='Maria', last session discussed cooking)",
+      "Verify response_text contains greeting",
+      "Verify response references past context (cooking)",
+      "Verify next_state transitions to REVIEW or LESSON_CORE"
+    ],
+    "verification": "Python test: invoke lesson graph with mock state, assert on output",
+    "passes": false
+  },
+  {
+    "id": 38,
+    "phase": 6,
+    "category": "functional",
+    "description": "LangGraph lesson graph REVIEW state drills due vocabulary conversationally",
+    "steps": [
+      "Import lesson graph in test",
+      "Set session_state.current_lesson_state to REVIEW",
+      "Include vocabulary_due cards in learner_state",
+      "Invoke with transcript simulating correct answer",
+      "Verify response acknowledges correct usage",
+      "Invoke with transcript simulating wrong answer",
+      "Verify response includes gentle recast"
+    ],
+    "verification": "Python test: invoke with due vocab cards, verify drill behavior",
+    "passes": false
+  },
+  {
+    "id": 39,
+    "phase": 6,
+    "category": "functional",
+    "description": "LangGraph lesson graph LESSON_CORE state runs pronunciation drill",
+    "steps": [
+      "Set lesson_objective to 'pronunciation: double consonants'",
+      "Invoke lesson graph in LESSON_CORE state",
+      "Verify response introduces pronunciation concept",
+      "Verify response asks learner to repeat a word",
+      "Invoke with learner's attempt",
+      "Verify feedback on pronunciation"
+    ],
+    "verification": "Python test: invoke with pronunciation objective, verify drill flow",
+    "passes": false
+  },
+  {
+    "id": 40,
+    "phase": 6,
+    "category": "functional",
+    "description": "LangGraph lesson graph LESSON_CORE state introduces new vocabulary",
+    "steps": [
+      "Set lesson_objective to 'vocabulary: kitchen words'",
+      "Include personal_context showing learner likes cooking",
+      "Invoke lesson graph",
+      "Verify response introduces vocabulary anchored to cooking context",
+      "Verify new_vocab list in output contains new words"
+    ],
+    "verification": "Python test: invoke with vocab objective, verify contextual anchoring",
+    "passes": false
+  },
+  {
+    "id": 41,
+    "phase": 6,
+    "category": "functional",
+    "description": "LangGraph lesson graph FREE_PRACTICE state runs open conversation steered toward objectives",
+    "steps": [
+      "Set session state with today's lesson_objective",
+      "Invoke FREE_PRACTICE state",
+      "Verify AI initiates natural conversation",
+      "Invoke with learner response",
+      "Verify AI steers conversation toward the learning objective"
+    ],
+    "verification": "Python test: multi-turn free practice, verify steering behavior",
+    "passes": false
+  },
+  {
+    "id": 42,
+    "phase": 6,
+    "category": "functional",
+    "description": "LangGraph lesson graph WRAP_UP state summarizes session",
+    "steps": [
+      "Set session state with corrections, new_vocab, and score_updates from the session",
+      "Invoke WRAP_UP state",
+      "Verify response summarizes what was practiced",
+      "Verify response mentions areas for improvement",
+      "Verify score_updates are finalized in output"
+    ],
+    "verification": "Python test: invoke wrap_up with session data, verify summary",
+    "passes": false
+  },
+  {
+    "id": 43,
+    "phase": 6,
+    "category": "functional",
+    "description": "Curriculum engine decides which lesson states to include per call",
+    "steps": [
+      "Set learner with no due vocabulary",
+      "Verify REVIEW state is skipped",
+      "Set learner with due vocabulary",
+      "Verify REVIEW state is included",
+      "Verify GREETING and WRAP_UP always included"
+    ],
+    "verification": "Python test: invoke graph with different learner states, check states_visited",
+    "passes": false
+  },
+  {
+    "id": 44,
+    "phase": 6,
+    "category": "integration",
+    "description": "Full lesson flow across a phone call: greeting → review → lesson → practice → wrap-up",
+    "steps": [
+      "Set up a returning learner with due vocabulary and a curriculum objective",
+      "Call the number",
+      "Verify personalized greeting",
+      "Verify vocabulary review happens conversationally",
+      "Verify new lesson content introduced",
+      "Verify free practice conversation",
+      "Verify wrap-up summary",
+      "Verify session record stored with all states visited"
+    ],
+    "verification": "Full test call; check /api/sessions/:id for lesson_states_visited containing all states",
+    "passes": false
+  },
+  {
+    "id": 45,
+    "phase": 7,
+    "category": "functional",
+    "description": "SRS algorithm correctly calculates next review interval on success",
+    "steps": [
+      "Create vocabulary card (interval=1, ease=2.5)",
+      "Record successful review",
+      "Verify interval becomes 3 (ceil(1 * 2.5))",
+      "Record another success",
+      "Verify interval becomes 8 (ceil(3 * 2.5))"
+    ],
+    "verification": "curl PUT /api/vocabulary/:id/review with correct=true; check interval_days",
+    "passes": false
+  },
+  {
+    "id": 46,
+    "phase": 7,
+    "category": "functional",
+    "description": "SRS algorithm resets interval on failure",
+    "steps": [
+      "Create vocabulary card with interval=10",
+      "Record failed review",
+      "Verify interval resets to 1",
+      "Verify ease_factor decreased slightly"
+    ],
+    "verification": "curl PUT /api/vocabulary/:id/review with correct=false; check interval_days=1",
+    "passes": false
+  },
+  {
+    "id": 47,
+    "phase": 7,
+    "category": "functional",
+    "description": "New vocabulary created with contextual anchoring from conversation",
+    "steps": [
+      "During a call, AI introduces new word 'il conto' in restaurant context",
+      "Verify vocabulary card created via App Server API",
+      "Verify context field contains conversation context",
+      "Verify mastery_level is 'recognition'"
+    ],
+    "verification": "After test call, check /api/vocabulary/learner/:id for new card with context",
+    "passes": false
+  },
+  {
+    "id": 48,
+    "phase": 7,
+    "category": "functional",
+    "description": "Mastery level tracks recognition → prompted_generation → free_generation",
+    "steps": [
+      "Create card at 'recognition' level",
+      "Learner uses word when prompted → update to 'prompted_generation'",
+      "Learner uses word unprompted in conversation → update to 'free_generation'",
+      "Verify mastery progression stored correctly"
+    ],
+    "verification": "Check vocabulary card mastery_level via API after successive reviews",
+    "passes": false
+  },
+  {
+    "id": 49,
+    "phase": 7,
+    "category": "integration",
+    "description": "SRS review loop works across multiple calls: introduce word → review later → verify retention",
+    "steps": [
+      "Call 1: AI introduces new vocabulary word",
+      "Verify card created with next_review_at = tomorrow",
+      "Wait (or manually set next_review_at to past)",
+      "Call 2: Verify AI includes word in REVIEW state",
+      "Answer correctly",
+      "Verify interval increased",
+      "Call 3: Verify word not reviewed yet (interval not elapsed)"
+    ],
+    "verification": "Multi-call test; check SRS state between calls via API",
+    "passes": false
+  },
+  {
+    "id": 50,
+    "phase": 8,
+    "category": "functional",
+    "description": "Recast correction: AI reformulates grammar errors naturally",
+    "steps": [
+      "Call with Marco (high recast ratio)",
+      "Say 'Ieri io ho andato al mercato' (incorrect: should be sono andato)",
+      "Verify AI response contains 'sei andato' (recast) without stopping to explain",
+      "Verify conversation continues naturally"
+    ],
+    "verification": "Test call with deliberate grammar error; check transcript for recast",
+    "passes": false
+  },
+  {
+    "id": 51,
+    "phase": 8,
+    "category": "functional",
+    "description": "Explicit correction fires for pronunciation errors",
+    "steps": [
+      "Make a pronunciation error during a call",
+      "Verify AI pauses to explicitly correct",
+      "Verify correction delivered in both Italian and English",
+      "Verify AI asks learner to repeat"
+    ],
+    "verification": "Test call with pronunciation error; check transcript for bilingual correction",
+    "passes": false
+  },
+  {
+    "id": 52,
+    "phase": 8,
+    "category": "functional",
+    "description": "Persona correction ratio is respected (Marco 90% recast vs Alessio 30% recast)",
+    "steps": [
+      "Make same error with Marco → expect recast",
+      "Make same error with Alessio → expect explicit correction",
+      "Verify over multiple errors, the ratio approximates persona settings"
+    ],
+    "verification": "Test calls with different personas making same errors; compare correction modes",
+    "passes": false
+  },
+  {
+    "id": 53,
+    "phase": 8,
+    "category": "functional",
+    "description": "Error pattern logged to database with correct metadata",
+    "steps": [
+      "Make a grammar error during a call",
+      "Verify error_patterns record created",
+      "Verify error_type, description, occurrences=1",
+      "Make the same error again",
+      "Verify occurrences incremented to 2"
+    ],
+    "verification": "Check /api/errors/learner/:id after making errors during call",
+    "passes": false
+  },
+  {
+    "id": 54,
+    "phase": 8,
+    "category": "functional",
+    "description": "Persistent errors (3+ occurrences) trigger explicit correction regardless of persona",
+    "steps": [
+      "Use Marco (90% recast)",
+      "Make the same grammar error 3 times across sessions",
+      "Verify error_patterns occurrences = 3",
+      "On 4th occurrence, verify explicit correction fires even with Marco"
+    ],
+    "verification": "Multi-session test; verify correction mode changes after 3 occurrences",
+    "passes": false
+  },
+  {
+    "id": 55,
+    "phase": 8,
+    "category": "functional",
+    "description": "Error pattern marked as resolved when learner stops making the error",
+    "steps": [
+      "Create error pattern with 3+ occurrences",
+      "Learner uses correct form in 3 consecutive sessions",
+      "Verify error marked as resolved=true"
+    ],
+    "verification": "Check /api/errors/:id for resolved=true after consecutive correct usage",
+    "passes": false
+  },
+  {
+    "id": 56,
+    "phase": 9,
+    "category": "functional",
+    "description": "Marco persona: cheerful, relaxed, heavy recasts, humor",
+    "steps": [
+      "Call with Marco selected",
+      "Verify AI personality is cheerful and casual",
+      "Verify references to football or cooking",
+      "Make an error → verify recast (not explicit correction)",
+      "Verify tone is humorous and encouraging"
+    ],
+    "verification": "Test call with Marco; review transcript for personality markers",
+    "passes": false
+  },
+  {
+    "id": 57,
+    "phase": 9,
+    "category": "functional",
+    "description": "Alessio persona: direct, demanding, minimal English, hard pronunciation drills",
+    "steps": [
+      "Call with Alessio selected",
+      "Verify AI personality is direct and no-nonsense",
+      "Verify minimal English used",
+      "Make an error → verify explicit correction more often",
+      "Verify feedback is honest and direct"
+    ],
+    "verification": "Test call with Alessio; review transcript for strict teaching markers",
+    "passes": false
+  },
+  {
+    "id": 58,
+    "phase": 9,
+    "category": "functional",
+    "description": "Each persona uses a distinct ElevenLabs voice",
+    "steps": [
+      "Call with Marco → note the voice",
+      "Call with Sofia → verify different voice",
+      "Call with Luca → verify different voice",
+      "Verify voice matches persona description (male/female, accent)"
+    ],
+    "verification": "Test calls with different personas; listen for distinct voices",
+    "passes": false
+  },
+  {
+    "id": 59,
+    "phase": 9,
+    "category": "functional",
+    "description": "Persona switching preserves learner state",
+    "steps": [
+      "Complete several calls with Marco (build up vocabulary, progress)",
+      "Switch to Sofia",
+      "Call with Sofia",
+      "Verify Sofia knows your name and history",
+      "Verify vocabulary cards and curriculum preserved",
+      "Verify only personality changed"
+    ],
+    "verification": "Switch persona via API; test call; verify state continuity",
+    "passes": false
+  },
+  {
+    "id": 60,
+    "phase": 10,
+    "category": "functional",
+    "description": "Generative mastery gate: vocabulary word not marked learned until produced unprompted",
+    "steps": [
+      "Introduce vocabulary word in a lesson",
+      "Verify mastery_level = 'recognition'",
+      "AI prompts learner to use the word → learner uses it correctly",
+      "Verify mastery_level = 'prompted_generation'",
+      "In free conversation, learner uses word unprompted",
+      "Verify mastery_level = 'free_generation'"
+    ],
+    "verification": "Track vocabulary card mastery_level across turns via API",
+    "passes": false
+  },
+  {
+    "id": 61,
+    "phase": 10,
+    "category": "functional",
+    "description": "Curriculum blocks advancement when mastery not achieved",
+    "steps": [
+      "Set curriculum with objective A followed by objective B",
+      "Objective A requires mastering 5 vocabulary words",
+      "Only 3 are at free_generation level",
+      "Verify curriculum engine returns objective A again (not B)",
+      "Master remaining 2 words",
+      "Verify curriculum advances to objective B"
+    ],
+    "verification": "Python test: invoke curriculum decision with partial mastery, verify blocking",
+    "passes": false
+  },
+  {
+    "id": 62,
+    "phase": 10,
+    "category": "functional",
+    "description": "English scaffolding decreases as learner level improves",
+    "steps": [
+      "Set learner at A1 level → verify high English scaffolding",
+      "Progress learner to A2 → verify reduced English",
+      "Progress to B1 → verify minimal English",
+      "Check conversation logs for decreasing English ratio"
+    ],
+    "verification": "Test calls at different levels; analyze transcript English/Italian ratio",
+    "passes": false
+  },
+  {
+    "id": 63,
+    "phase": 10,
+    "category": "functional",
+    "description": "Adaptive difficulty eases back when error rate spikes",
+    "steps": [
+      "Have a normal session (low error rate)",
+      "In next session, make many deliberate errors",
+      "Verify AI eases difficulty (simpler vocabulary, shorter sentences)",
+      "Verify AI tone stays warm ('You're doing great')"
+    ],
+    "verification": "Test call with high error rate; verify difficulty adjustment in transcript",
+    "passes": false
+  },
+  {
+    "id": 64,
+    "phase": 11,
+    "category": "functional",
+    "description": "Word game woven naturally into free practice conversation",
+    "steps": [
+      "Reach FREE_PRACTICE state in a call",
+      "Verify AI proposes a word game naturally",
+      "Play the game",
+      "Verify it tests vocabulary from recent lessons",
+      "Verify it feels fun, not like a test"
+    ],
+    "verification": "Test call; verify game flows naturally in transcript",
+    "passes": false
+  },
+  {
+    "id": 65,
+    "phase": 11,
+    "category": "functional",
+    "description": "Storytelling: AI tells a story in Italian and checks comprehension",
+    "steps": [
+      "During a call, AI tells a short story in Italian",
+      "AI asks comprehension questions",
+      "Answer correctly → AI acknowledges",
+      "Answer incorrectly → AI helps without giving away the answer"
+    ],
+    "verification": "Test call; verify story + comprehension exchange in transcript",
+    "passes": false
+  },
+  {
+    "id": 66,
+    "phase": 11,
+    "category": "functional",
+    "description": "Scenario roleplay: restaurant ordering practice",
+    "steps": [
+      "AI sets up restaurant scenario",
+      "AI plays the waiter",
+      "Learner practices ordering in Italian",
+      "AI corrects and guides through the scenario",
+      "Verify cultural elements included (how to get the bill, tipping)"
+    ],
+    "verification": "Test call with restaurant roleplay; verify scenario completeness",
+    "passes": false
+  },
+  {
+    "id": 67,
+    "phase": 11,
+    "category": "functional",
+    "description": "Cultural lesson: tu vs Lei register practice",
+    "steps": [
+      "AI sets up a formal situation (meeting a business contact)",
+      "Verify AI coaches use of Lei form",
+      "Learner uses tu incorrectly",
+      "AI corrects to Lei with cultural explanation",
+      "Switch to informal context, verify tu is now appropriate"
+    ],
+    "verification": "Test call focusing on register; verify register coaching in transcript",
+    "passes": false
+  },
+  {
+    "id": 68,
+    "phase": 12,
+    "category": "functional",
+    "description": "Session scores stored correctly across all dimensions",
+    "steps": [
+      "Complete a full lesson call",
+      "GET /api/sessions/:id",
+      "Verify scores contain: pronunciation, vocabulary_recall, grammar, fluency, generative_ratio, listening",
+      "Verify scores are numeric values between 0 and 1"
+    ],
+    "verification": "curl /api/sessions/:id | jq .scores after a test call",
+    "passes": false
+  },
+  {
+    "id": 69,
+    "phase": 12,
+    "category": "functional",
+    "description": "Session scores influence curriculum planning for next call",
+    "steps": [
+      "Complete a call with low pronunciation score",
+      "Check curriculum for next call",
+      "Verify next lesson objective focuses on pronunciation",
+      "Complete a call with low grammar score",
+      "Verify next lesson shifts to grammar"
+    ],
+    "verification": "Compare session scores to next curriculum objective via API",
+    "passes": false
+  },
+  {
+    "id": 70,
+    "phase": 12,
+    "category": "functional",
+    "description": "Verbal wrap-up accurately summarizes the session",
+    "steps": [
+      "Complete a lesson that covers vocabulary and grammar",
+      "During WRAP_UP, verify AI mentions specific vocabulary practiced",
+      "Verify AI mentions grammar patterns worked on",
+      "Verify AI mentions areas for improvement",
+      "Verify tone is encouraging"
+    ],
+    "verification": "Test call; review wrap-up portion of transcript for accuracy",
+    "passes": false
+  },
+  {
+    "id": 71,
+    "phase": 12,
+    "category": "integration",
+    "description": "Score trends visible across multiple sessions for a learner",
+    "steps": [
+      "Complete 3+ sessions with scores",
+      "GET /api/sessions/learner/:learnerId",
+      "Verify each session has scores",
+      "Verify scores show a progression pattern",
+      "Verify timestamps ordered correctly"
+    ],
+    "verification": "curl /api/sessions/learner/:id | jq '.[].scores'",
+    "passes": false
+  }
+]
