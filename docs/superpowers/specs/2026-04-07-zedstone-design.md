@@ -6,6 +6,7 @@
 
 Zedstone is a phone-based AI language tutor that accumulates a deep model of you over time to deliver increasingly personalized, conversational lessons.
 
+
 You call a phone number. An AI tutor picks up. You have a natural conversation — but behind the scenes, every call is a structured lesson. The AI knows your weaknesses, your life context, your goals, and your learning history. It uses all of that to make each session more relevant and effective than the last.
 
 ### Core Differentiators
@@ -62,6 +63,8 @@ No existing product combines: real phone number access + CEFR-aligned adaptive d
 5. Recommends a proficiency standard (CEFR by default) with strong opinions, user decides
 6. Ends with a light first lesson — low pressure, mostly conversational
 7. Behind the scenes: builds proficiency profile, generates personalized curriculum plan
+8. Briefly explains the curriculum and any milestones in ability that the AI expects the user to reach and how much time investment each needs
+9. Asks the user if they want to commit to regular practice at a specific time - if so, they should set a reminder on their device
 
 ### Subsequent Calls
 
