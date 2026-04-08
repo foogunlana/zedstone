@@ -7,13 +7,13 @@ Your job is to set up the foundation for all future coding agents.
 
 ### FIRST: Read the Project Specification
 
-Start by reading `app_spec.txt` in your working directory. This file contains
+Start by reading `.harness/zedstone/spec.txt` in your working directory. This file contains
 the complete specification for what you need to build. Read it carefully
 before proceeding.
 
 ### CRITICAL FIRST TASK: Create feature_list.json
 
-Based on `app_spec.txt`, create a file called `feature_list.json` with detailed
+Based on `.harness/zedstone/spec.txt`, create a file called `.harness/zedstone/feature_list.json` with detailed
 end-to-end test cases. This file is the single source of truth for what
 needs to be built.
 
@@ -69,7 +69,7 @@ This ensures no functionality is missed.
 
 ### SECOND TASK: Create init.sh
 
-Create a script called `init.sh` that future agents can use to quickly
+Create a script called `.harness/zedstone/scripts/init.sh` that future agents can use to quickly
 set up and run the development environment. The script should:
 
 1. Check for required environment variables:
@@ -93,7 +93,7 @@ set up and run the development environment. The script should:
    - How to check logs
    - How to run tests
 
-Base the script on the technology stack specified in `app_spec.txt`.
+Base the script on the technology stack specified in `.harness/zedstone/spec.txt`.
 Include a `--test` flag that runs verification checks instead of starting servers.
 
 ### THIRD TASK: Create Test Utilities
@@ -109,9 +109,9 @@ Create a `tests/` directory with:
 ### FOURTH TASK: Initialize Git
 
 Create a git repository and make your first commit with:
-- `app_spec.txt` (project specification)
-- `feature_list.json` (complete feature/test list)
-- `init.sh` (environment setup script)
+- `.harness/zedstone/spec.txt` (project specification)
+- `.harness/zedstone/feature_list.json` (complete feature/test list)
+- `.harness/zedstone/scripts/init.sh` (environment setup script)
 - `tests/` directory with test utilities
 - `README.md` (project overview, setup instructions, architecture diagram)
 
@@ -184,7 +184,7 @@ piece — everything else depends on it.
 
 Before your context fills up:
 1. Commit all work with descriptive messages
-2. Create `claude-progress.txt` with a summary of what you accomplished
+2. Create `.harness/zedstone/progress.txt` with a summary of what you accomplished
 3. Ensure feature_list.json is complete and saved
 4. Leave the environment in a clean, working state
 

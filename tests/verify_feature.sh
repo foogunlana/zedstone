@@ -12,7 +12,7 @@ if [ -z "$1" ]; then
   exit 1
 fi
 
-FEATURE_FILE="feature_list.json"
+FEATURE_FILE=".harness/zedstone/feature_list.json"
 
 if [ ! -f "$FEATURE_FILE" ]; then
   echo "Error: $FEATURE_FILE not found"

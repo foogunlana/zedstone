@@ -15,34 +15,34 @@ pwd
 ls -la
 
 # 3. Read the project specification to understand what you're building
-cat app_spec.txt
+cat .harness/zedstone/spec.txt
 
 # 4. Read the feature list to see all work
-cat feature_list.json | head -80
+cat .harness/zedstone/feature_list.json | head -80
 
 # 5. Read progress notes from previous sessions
-cat claude-progress.txt
+cat .harness/zedstone/progress.txt
 
 # 6. Check recent git history
 git log --oneline -20
 
 # 7. Count remaining tests
-cat feature_list.json | python3 -c "import sys,json; data=json.load(sys.stdin); total=len(data); passing=sum(1 for f in data if f['passes']); print(f'{passing}/{total} features passing ({100*passing//total}%)')"
+cat .harness/zedstone/feature_list.json | python3 -c "import sys,json; data=json.load(sys.stdin); total=len(data); passing=sum(1 for f in data if f['passes']); print(f'{passing}/{total} features passing ({100*passing//total}%)')"
 
 # 8. See what phase we're on
-cat feature_list.json | python3 -c "import sys,json; data=json.load(sys.stdin); failing=[f for f in data if not f['passes']]; print(f'Next phase: {failing[0][\"phase\"] if failing else \"DONE\"}')"
+cat .harness/zedstone/feature_list.json | python3 -c "import sys,json; data=json.load(sys.stdin); failing=[f for f in data if not f['passes']]; print(f'Next phase: {failing[0][\"phase\"] if failing else \"DONE\"}')"
 ```
 
-Understanding `app_spec.txt` is critical — it contains the full requirements
+Understanding `.harness/zedstone/spec.txt` is critical — it contains the full requirements
 for Zedstone including the voice pipeline, lesson engine, SRS system, personas,
 and all 12 implementation phases.
 
 ### STEP 2: START SERVERS (IF NOT RUNNING)
 
-If `init.sh` exists, run it:
+If `.harness/zedstone/scripts/init.sh` exists, run it:
 ```bash
-chmod +x init.sh
-./init.sh
+chmod +x .harness/zedstone/scripts/init.sh
+./.harness/zedstone/scripts/init.sh
 ```
 
 Otherwise, start servers manually and document the process.
@@ -84,7 +84,7 @@ bash tests/verify_feature.sh <feature_id>
 
 ### STEP 4: CHOOSE ONE FEATURE TO IMPLEMENT
 
-Look at `feature_list.json` and find the highest-priority feature with `"passes": false`.
+Look at `.harness/zedstone/feature_list.json` and find the highest-priority feature with `"passes": false`.
 Features are ordered by phase — work on the current phase before moving to the next.
 
 Focus on completing ONE feature perfectly in this session before moving on.
@@ -184,7 +184,7 @@ git commit -m "Phase X: Implement [feature name] - verified
 
 ### STEP 9: UPDATE PROGRESS NOTES
 
-Update `claude-progress.txt` with:
+Update `.harness/zedstone/progress.txt` with:
 - What you accomplished this session
 - Which feature(s) you completed
 - Any issues discovered or fixed
@@ -197,11 +197,11 @@ Update `claude-progress.txt` with:
 
 Before context fills up:
 1. Commit all working code
-2. Update `claude-progress.txt`
-3. Update `feature_list.json` if features were verified
+2. Update `.harness/zedstone/progress.txt`
+3. Update `.harness/zedstone/feature_list.json` if features were verified
 4. Ensure no uncommitted changes
 5. Leave both servers in a startable state
-6. Run `init.sh --test` to verify everything is clean
+6. Run `.harness/zedstone/scripts/init.sh --test` to verify everything is clean
 
 ---
 
