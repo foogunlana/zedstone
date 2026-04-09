@@ -48,6 +48,20 @@ router.post("/", async (req: Request, res: Response) => {
       return res.status(400).json({ error: "phone_number is required" });
     }
 
+    // Check for existing learner with this phone number
+    const existing = await db
+      .select()
+      .from(learners)
+      .where(eq(learners.phone_number, phone_number))
+      .limit(1);
+
+    if (existing.length > 0) {
+      return res.status(409).json({
+        error: "Learner with this phone number already exists",
+        learner: existing[0],
+      });
+    }
+
     const result = await db
       .insert(learners)
       .values({
@@ -117,6 +131,30 @@ router.get(
       return res.json(result[0]);
     } catch (error) {
       console.error("Error fetching proficiency:", error);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+// DELETE /:id — delete a learner (for testing/cleanup)
+router.delete(
+  "/:id",
+  async (req: Request<{ id: string }>, res: Response) => {
+    try {
+      const id = req.params.id as string;
+
+      const result = await db
+        .delete(learners)
+        .where(eq(learners.id, id))
+        .returning();
+
+      if (result.length === 0) {
+        return res.status(404).json({ error: "Learner not found" });
+      }
+
+      return res.json({ deleted: true, id });
+    } catch (error) {
+      console.error("Error deleting learner:", error);
       return res.status(500).json({ error: "Internal server error" });
     }
   }

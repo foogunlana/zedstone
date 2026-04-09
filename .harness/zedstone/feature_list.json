@@ -45,7 +45,7 @@
     "id": 4,
     "phase": 1,
     "category": "functional",
-    "description": "Full voice pipeline round-trip: speak Italian → hear AI response in Italian",
+    "description": "Full voice pipeline round-trip: speak Italian \u2192 hear AI response in Italian",
     "steps": [
       "Call the number",
       "Speak a simple Italian phrase",
@@ -138,7 +138,7 @@
       "Verify 200 status"
     ],
     "verification": "curl http://localhost:3000/api/health",
-    "passes": false
+    "passes": true
   },
   {
     "id": 11,
@@ -154,7 +154,7 @@
       "Verify personas table exists"
     ],
     "verification": "Run migrations; query information_schema.tables for all 5 tables",
-    "passes": false
+    "passes": true
   },
   {
     "id": 12,
@@ -168,7 +168,7 @@
       "Verify each has name, teaching_style, voice_id, system_prompt"
     ],
     "verification": "curl http://localhost:3000/api/personas | jq length (should be 5)",
-    "passes": false
+    "passes": true
   },
   {
     "id": 13,
@@ -182,7 +182,7 @@
       "GET /api/learners/:phoneNumber and verify record exists"
     ],
     "verification": "curl -X POST http://localhost:3000/api/learners -d '{\"phone_number\":\"+1234567890\"}'",
-    "passes": false
+    "passes": true
   },
   {
     "id": 14,
@@ -196,7 +196,7 @@
       "Try non-existent number, verify 404"
     ],
     "verification": "curl http://localhost:3000/api/learners/+1234567890",
-    "passes": false
+    "passes": true
   },
   {
     "id": 15,
@@ -210,7 +210,7 @@
       "GET learner and verify fields updated"
     ],
     "verification": "curl -X PUT http://localhost:3000/api/learners/:id -d '{\"name\":\"Test\",\"personal_context\":{\"goal\":\"travel\"}}'",
-    "passes": false
+    "passes": true
   },
   {
     "id": 16,
@@ -224,7 +224,7 @@
       "Verify session has started_at timestamp"
     ],
     "verification": "curl -X POST http://localhost:3000/api/sessions -d '{\"learner_id\":\"...\"}'",
-    "passes": false
+    "passes": true
   },
   {
     "id": 17,
@@ -238,7 +238,7 @@
       "Verify ordered by started_at"
     ],
     "verification": "curl http://localhost:3000/api/sessions/learner/:id",
-    "passes": false
+    "passes": true
   },
   {
     "id": 18,
@@ -252,7 +252,7 @@
       "Verify card has default SRS values (interval_days=1, ease_factor=2.5)"
     ],
     "verification": "curl -X POST http://localhost:3000/api/vocabulary/learner/:id -d '{\"italian_word\":\"ciao\",\"english_translation\":\"hello\",\"context\":\"greeting\"}'",
-    "passes": false
+    "passes": true
   },
   {
     "id": 19,
@@ -267,7 +267,7 @@
       "Verify future card is NOT returned"
     ],
     "verification": "curl http://localhost:3000/api/vocabulary/learner/:id/due",
-    "passes": false
+    "passes": true
   },
   {
     "id": 20,
@@ -283,7 +283,7 @@
       "Verify next_review_at moved forward"
     ],
     "verification": "curl -X PUT http://localhost:3000/api/vocabulary/:id/review -d '{\"correct\":true}'",
-    "passes": false
+    "passes": true
   },
   {
     "id": 21,
@@ -298,7 +298,7 @@
       "Verify times_correct NOT incremented"
     ],
     "verification": "curl -X PUT http://localhost:3000/api/vocabulary/:id/review -d '{\"correct\":false}'",
-    "passes": false
+    "passes": true
   },
   {
     "id": 22,
@@ -312,7 +312,7 @@
       "Verify occurrences defaults to 1"
     ],
     "verification": "curl -X POST http://localhost:3000/api/errors/learner/:id -d '{\"error_type\":\"grammar\",\"description\":\"uses ho andato instead of sono andato\"}'",
-    "passes": false
+    "passes": true
   },
   {
     "id": 23,
@@ -326,7 +326,7 @@
       "Verify only unresolved error returned"
     ],
     "verification": "curl http://localhost:3000/api/errors/learner/:id",
-    "passes": false
+    "passes": true
   },
   {
     "id": 24,
@@ -339,7 +339,7 @@
       "Verify each has: id, name, personality, teaching_style, best_for, voice_id, system_prompt, correction_recast_ratio, english_scaffolding_level"
     ],
     "verification": "curl http://localhost:3000/api/personas | jq '.[0] | keys'",
-    "passes": false
+    "passes": true
   },
   {
     "id": 25,
@@ -353,7 +353,7 @@
       "Verify 404"
     ],
     "verification": "curl http://localhost:3000/api/personas/marco",
-    "passes": false
+    "passes": true
   },
   {
     "id": 26,
@@ -366,7 +366,7 @@
       "Verify first uncompleted objective returned"
     ],
     "verification": "curl http://localhost:3000/api/curriculum/learner/:id/next",
-    "passes": false
+    "passes": true
   },
   {
     "id": 27,
@@ -393,7 +393,7 @@
       "Verify AI enters onboarding flow"
     ],
     "verification": "Call from new number; curl /api/learners/:phoneNumber to verify record exists",
-    "passes": false
+    "passes": true
   },
   {
     "id": 29,
@@ -408,7 +408,7 @@
       "Verify AI references previous conversation"
     ],
     "verification": "Two test calls from same number; check logs for GET /api/learners/:phone on second call",
-    "passes": false
+    "passes": true
   },
   {
     "id": 30,
@@ -423,7 +423,7 @@
       "Check logs for LangGraph input containing learner_state"
     ],
     "verification": "Set learner name='Test User' via API; call and verify AI says the name",
-    "passes": false
+    "passes": true
   },
   {
     "id": 31,
@@ -438,7 +438,7 @@
       "Verify AI acknowledges and uses your name"
     ],
     "verification": "Test call from new number; check transcript for name exchange",
-    "passes": false
+    "passes": true
   },
   {
     "id": 32,
@@ -455,7 +455,7 @@
       "Check learner profile for estimated_level after call"
     ],
     "verification": "Test call; check /api/learners/:phone for estimated_level being set",
-    "passes": false
+    "passes": true
   },
   {
     "id": 33,
@@ -470,7 +470,7 @@
       "Verify goal stored in personal_context"
     ],
     "verification": "Test call; check /api/learners/:phone for personal_context.goal",
-    "passes": false
+    "passes": true
   },
   {
     "id": 34,
@@ -485,7 +485,7 @@
       "Verify AI switches to that persona's personality"
     ],
     "verification": "Test call; check /api/learners/:phone for persona_id being set",
-    "passes": false
+    "passes": true
   },
   {
     "id": 35,
@@ -500,13 +500,13 @@
       "Verify plan reflects estimated level"
     ],
     "verification": "Test call; check /api/learners/:phone for curriculum_plan being populated",
-    "passes": false
+    "passes": true
   },
   {
     "id": 36,
     "phase": 5,
     "category": "integration",
-    "description": "Full onboarding end-to-end: new caller → name → assessment → goals → persona → first lesson → data persisted",
+    "description": "Full onboarding end-to-end: new caller \u2192 name \u2192 assessment \u2192 goals \u2192 persona \u2192 first lesson \u2192 data persisted",
     "steps": [
       "Call from new number",
       "Complete name exchange",
@@ -533,7 +533,7 @@
       "Verify next_state transitions to REVIEW or LESSON_CORE"
     ],
     "verification": "Python test: invoke lesson graph with mock state, assert on output",
-    "passes": false
+    "passes": true
   },
   {
     "id": 38,
@@ -550,7 +550,7 @@
       "Verify response includes gentle recast"
     ],
     "verification": "Python test: invoke with due vocab cards, verify drill behavior",
-    "passes": false
+    "passes": true
   },
   {
     "id": 39,
@@ -581,7 +581,7 @@
       "Verify new_vocab list in output contains new words"
     ],
     "verification": "Python test: invoke with vocab objective, verify contextual anchoring",
-    "passes": false
+    "passes": true
   },
   {
     "id": 41,
@@ -611,7 +611,7 @@
       "Verify score_updates are finalized in output"
     ],
     "verification": "Python test: invoke wrap_up with session data, verify summary",
-    "passes": false
+    "passes": true
   },
   {
     "id": 43,
@@ -632,7 +632,7 @@
     "id": 44,
     "phase": 6,
     "category": "integration",
-    "description": "Full lesson flow across a phone call: greeting → review → lesson → practice → wrap-up",
+    "description": "Full lesson flow across a phone call: greeting \u2192 review \u2192 lesson \u2192 practice \u2192 wrap-up",
     "steps": [
       "Set up a returning learner with due vocabulary and a curriculum objective",
       "Call the number",
@@ -693,11 +693,11 @@
     "id": 48,
     "phase": 7,
     "category": "functional",
-    "description": "Mastery level tracks recognition → prompted_generation → free_generation",
+    "description": "Mastery level tracks recognition \u2192 prompted_generation \u2192 free_generation",
     "steps": [
       "Create card at 'recognition' level",
-      "Learner uses word when prompted → update to 'prompted_generation'",
-      "Learner uses word unprompted in conversation → update to 'free_generation'",
+      "Learner uses word when prompted \u2192 update to 'prompted_generation'",
+      "Learner uses word unprompted in conversation \u2192 update to 'free_generation'",
       "Verify mastery progression stored correctly"
     ],
     "verification": "Check vocabulary card mastery_level via API after successive reviews",
@@ -707,7 +707,7 @@
     "id": 49,
     "phase": 7,
     "category": "integration",
-    "description": "SRS review loop works across multiple calls: introduce word → review later → verify retention",
+    "description": "SRS review loop works across multiple calls: introduce word \u2192 review later \u2192 verify retention",
     "steps": [
       "Call 1: AI introduces new vocabulary word",
       "Verify card created with next_review_at = tomorrow",
@@ -754,8 +754,8 @@
     "category": "functional",
     "description": "Persona correction ratio is respected (Marco 90% recast vs Alessio 30% recast)",
     "steps": [
-      "Make same error with Marco → expect recast",
-      "Make same error with Alessio → expect explicit correction",
+      "Make same error with Marco \u2192 expect recast",
+      "Make same error with Alessio \u2192 expect explicit correction",
       "Verify over multiple errors, the ratio approximates persona settings"
     ],
     "verification": "Test calls with different personas making same errors; compare correction modes",
@@ -812,7 +812,7 @@
       "Call with Marco selected",
       "Verify AI personality is cheerful and casual",
       "Verify references to football or cooking",
-      "Make an error → verify recast (not explicit correction)",
+      "Make an error \u2192 verify recast (not explicit correction)",
       "Verify tone is humorous and encouraging"
     ],
     "verification": "Test call with Marco; review transcript for personality markers",
@@ -827,7 +827,7 @@
       "Call with Alessio selected",
       "Verify AI personality is direct and no-nonsense",
       "Verify minimal English used",
-      "Make an error → verify explicit correction more often",
+      "Make an error \u2192 verify explicit correction more often",
       "Verify feedback is honest and direct"
     ],
     "verification": "Test call with Alessio; review transcript for strict teaching markers",
@@ -839,9 +839,9 @@
     "category": "functional",
     "description": "Each persona uses a distinct ElevenLabs voice",
     "steps": [
-      "Call with Marco → note the voice",
-      "Call with Sofia → verify different voice",
-      "Call with Luca → verify different voice",
+      "Call with Marco \u2192 note the voice",
+      "Call with Sofia \u2192 verify different voice",
+      "Call with Luca \u2192 verify different voice",
       "Verify voice matches persona description (male/female, accent)"
     ],
     "verification": "Test calls with different personas; listen for distinct voices",
@@ -871,7 +871,7 @@
     "steps": [
       "Introduce vocabulary word in a lesson",
       "Verify mastery_level = 'recognition'",
-      "AI prompts learner to use the word → learner uses it correctly",
+      "AI prompts learner to use the word \u2192 learner uses it correctly",
       "Verify mastery_level = 'prompted_generation'",
       "In free conversation, learner uses word unprompted",
       "Verify mastery_level = 'free_generation'"
@@ -901,9 +901,9 @@
     "category": "functional",
     "description": "English scaffolding decreases as learner level improves",
     "steps": [
-      "Set learner at A1 level → verify high English scaffolding",
-      "Progress learner to A2 → verify reduced English",
-      "Progress to B1 → verify minimal English",
+      "Set learner at A1 level \u2192 verify high English scaffolding",
+      "Progress learner to A2 \u2192 verify reduced English",
+      "Progress to B1 \u2192 verify minimal English",
       "Check conversation logs for decreasing English ratio"
     ],
     "verification": "Test calls at different levels; analyze transcript English/Italian ratio",
@@ -946,8 +946,8 @@
     "steps": [
       "During a call, AI tells a short story in Italian",
       "AI asks comprehension questions",
-      "Answer correctly → AI acknowledges",
-      "Answer incorrectly → AI helps without giving away the answer"
+      "Answer correctly \u2192 AI acknowledges",
+      "Answer incorrectly \u2192 AI helps without giving away the answer"
     ],
     "verification": "Test call; verify story + comprehension exchange in transcript",
     "passes": false

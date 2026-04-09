@@ -25,14 +25,44 @@
 - Phase 1-3 code scaffolded but not yet tested against real APIs
 
 ### What to work on next:
-1. Verify App Server compiles and starts (Phase 3 features)
-2. Run database migrations against Neon Postgres
-3. Run API smoke tests
-4. Verify Voice Server starts with Pipecat
-5. Connect to Twilio and test basic call flow (Phase 1)
+1. Verify App Server compiles and starts (Phase 3 features) — DONE
+2. Run database migrations against Neon Postgres — DONE
+3. Run API smoke tests — DONE (17/17 passing)
+4. Verify Voice Server starts with Pipecat — DEFERRED (no Twilio number yet)
+5. Connect to Twilio and test basic call flow (Phase 1) — DEFERRED
 
 ### Known issues:
-- App Server not yet tested — may have TypeScript compilation errors
-- Voice Server not yet tested — Pipecat API may have changed
-- No .env file created yet — API keys needed
 - ElevenLabs voice IDs are placeholders
+- Phase 1-2 features require Twilio phone number (deferred)
+
+## Session 2 — 2026-04-09
+
+### What was accomplished:
+- Pushed DB schema to Neon Postgres via drizzle-kit push
+- Seeded 5 personas successfully
+- Started App Server — all 17 Phase 3 API tests passing (17/17)
+- Created Python virtual environment with LangGraph + LLM deps
+- Fixed 8 route mismatches in app_client.py (wrong paths, wrong HTTP methods, wrong field names)
+- Fixed GEMINI_API_KEY env var mapping in llm.py
+- Fixed Gemini "contents required" error in onboarding + lesson graphs (added fallback HumanMessage)
+- Created voice-server/cli.py — full text-based local testing mode
+  - Supports onboarding flow (new learner) and lesson flow (returning learner)
+  - /state command for manual state transitions during testing
+  - Connects to real App Server API for persistence
+  - No Twilio/Deepgram/ElevenLabs needed
+- Verified both LangGraph graphs produce correct Italian tutor responses via Gemini 2.5 Flash
+- Verified full app_client integration: all API calls work correctly
+
+### Current status:
+- 29/71 features passing (41%) — Phase 3, 4 (partial), 5 (partial), 6 (partial)
+- Phase 1-2 deferred (require Twilio phone number)
+- CLI mode operational for local testing
+- LLM rate limits hit: Gemini free tier (20/day) exhausted, Anthropic key needs credits
+
+### What to work on next:
+1. Top up Gemini to paid tier OR add Anthropic credits for continued LLM testing
+2. Test full interactive onboarding + lesson flows via CLI once LLM available
+3. Phase 7: SRS vocabulary engine (most code exists, needs integration testing)
+4. Phase 8: Correction system (extraction logic implemented, needs LLM testing)
+5. Phase 9: Persona system (seed data exists, need to verify persona affects behavior)
+6. When Twilio phone number is available: connect Phase 1-2

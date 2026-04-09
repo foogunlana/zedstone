@@ -1,7 +1,7 @@
 """LangGraph onboarding graph — drives the first call with a new learner.
 
 Nodes: onboarding_greeting -> assessment -> goals -> persona_selection -> first_lesson
-Guides the learner through initial setup, determining their level and preferences.
+Each node supports multi-turn conversation within its phase before advancing.
 """
 
 from __future__ import annotations
@@ -12,7 +12,8 @@ from typing import TypedDict
 from langgraph.graph import StateGraph, START, END
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from services.llm import create_gemini_flash
+from graphs.utils import META_INSTRUCTIONS, parse_structured_response
+from services.llm import create_conversation_llm, create_claude
 
 PROMPTS_DIR = pathlib.Path(__file__).resolve().parent.parent / "prompts"
 
@@ -37,15 +38,30 @@ class OnboardingState(TypedDict):
 
 
 # ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _build_history_messages(state: OnboardingState, limit: int = 10) -> list:
+    """Build message list from conversation history."""
+    messages = []
+    for msg in state.get("conversation_history", [])[-limit:]:
+        if msg["role"] == "assistant":
+            messages.append(SystemMessage(content=f"[You previously said]: {msg['content']}"))
+        else:
+            messages.append(HumanMessage(content=msg["content"]))
+    return messages
+
+
+# ---------------------------------------------------------------------------
 # Node implementations
 # ---------------------------------------------------------------------------
 
 async def onboarding_greeting(state: OnboardingState) -> dict:
-    """Welcome a brand-new caller and start gathering basic info."""
+    """Welcome a brand-new caller and get their name."""
     transcript = state.get("transcript", "")
+    learner_name = state.get("learner_name", "")
 
-    llm = create_gemini_flash()
-
+    llm = create_conversation_llm()
     base_prompt = (PROMPTS_DIR / "base_system.txt").read_text()
 
     system_content = (
@@ -55,194 +71,265 @@ async def onboarding_greeting(state: OnboardingState) -> dict:
         "1. Welcome them warmly to Zedstone\n"
         "2. Introduce yourself briefly (you're their Italian tutor)\n"
         "3. Ask their name\n"
-        "4. If they already told you their name, acknowledge it and ask if they've "
-        "studied any Italian before\n\n"
+        "4. If they already told you their name, acknowledge it warmly\n\n"
         "Be warm, excited, and make them feel this is going to be fun. "
         "Use mostly English right now since you don't know their level. "
-        "Sprinkle in just a tiny bit of Italian (like 'Ciao!' or 'Benvenuto!')."
+        "Sprinkle in just a tiny bit of Italian (like 'Ciao!' or 'Benvenuto!').\n\n"
+        f"Known so far: name={learner_name or 'unknown'}\n\n"
+        f"{META_INSTRUCTIONS}\n"
+        "REQUIRED extracted fields: {\"name\": \"their name\"} once they tell you.\n"
+        "Set advance=true once you know their name and have welcomed them.\n"
+        "When advance=true, extracted MUST contain {\"name\": \"TheirName\"}."
     )
 
     messages = [SystemMessage(content=system_content)]
-
-    # Include conversation history
-    for msg in state.get("conversation_history", []):
-        if msg["role"] == "assistant":
-            messages.append(SystemMessage(content=f"[You previously said]: {msg['content']}"))
-        else:
-            messages.append(HumanMessage(content=msg["content"]))
+    messages.extend(_build_history_messages(state))
 
     if transcript:
         messages.append(HumanMessage(content=transcript))
+    elif not any(isinstance(m, HumanMessage) for m in messages):
+        messages.append(HumanMessage(content="[The learner just connected to the call. Greet them warmly.]"))
 
     response = await llm.ainvoke(messages)
+    text, meta = parse_structured_response(response.content)
 
-    return {
-        "response_text": response.content,
-        "next_phase": "ASSESSMENT",
+    extracted = meta.get("extracted", {})
+    new_name = extracted.get("name", "") or learner_name
+    advance = meta.get("advance", False)
+
+    result = {
+        "response_text": text,
+        "next_phase": "ASSESSMENT" if advance and new_name else "ONBOARDING_GREETING",
     }
+    if new_name:
+        result["learner_name"] = new_name
+
+    return result
 
 
 async def assessment(state: OnboardingState) -> dict:
     """Assess the new learner's current Italian level through conversation."""
-    # TODO: Implement assessment node
-    # - Have a brief conversation mixing Italian and English
-    # - Gradually increase Italian complexity to find their ceiling
-    # - Detect comprehension level, vocabulary range, grammar accuracy
-    # - Set detected_level based on assessment
     transcript = state.get("transcript", "")
+    learner_name = state.get("learner_name", "there")
+    detected_level = state.get("detected_level", "")
 
-    llm = create_gemini_flash()
+    llm = create_conversation_llm()
     base_prompt = (PROMPTS_DIR / "base_system.txt").read_text()
 
     system_content = (
         f"{base_prompt}\n\n"
-        "You are in the ASSESSMENT phase with a new student. "
-        f"Their name is {state.get('learner_name', 'there')}. "
-        "Your job: figure out their Italian level through natural conversation. "
-        "Start with simple Italian phrases and see if they understand. "
-        "Gradually increase complexity. Ask them to respond in Italian if they can. "
-        "Be encouraging regardless of their level."
+        f"You are in the ASSESSMENT phase with a new student named {learner_name}. "
+        "Your job: figure out their Italian level through natural conversation.\n\n"
+        "Strategy:\n"
+        "- Start with simple Italian: 'Come stai?' 'Di dove sei?'\n"
+        "- If they understand, try harder: 'Cosa fai nella vita?' 'Raccontami della tua settimana'\n"
+        "- If they struggle, switch to more English and simpler Italian\n"
+        "- Listen for: vocabulary range, verb tense accuracy, pronunciation cues, "
+        "hesitation, self-correction, avoidance patterns\n"
+        "- Ask them to try responding in Italian if they can\n"
+        "- Be encouraging regardless of level!\n\n"
+        "Level guide:\n"
+        "- A1: Knows almost nothing, basic greetings at most\n"
+        "- A2: Can handle basic social exchanges, simple present tense\n"
+        "- B1: Can discuss familiar topics, past tense, some future\n"
+        "- B2: Can handle most situations, good range of tenses\n"
+        "- C1: Fluent with occasional errors, complex grammar\n"
+        "- C2: Near-native\n\n"
+        f"Current assessment so far: {detected_level or 'not yet determined'}\n\n"
+        f"{META_INSTRUCTIONS}\n"
+        "REQUIRED extracted fields: {\"level\": \"A1\"} (or A2, B1, B2, C1, C2).\n"
+        "You MUST include your best level estimate in extracted on EVERY turn.\n"
+        "Set advance=true after 2-3 exchanges when you have a reasonable estimate.\n"
+        "When advance=true, extracted MUST contain {\"level\": \"XX\"}."
     )
 
     messages = [SystemMessage(content=system_content)]
-    for msg in state.get("conversation_history", [])[-8:]:
-        if msg["role"] == "assistant":
-            messages.append(SystemMessage(content=f"[You previously said]: {msg['content']}"))
-        else:
-            messages.append(HumanMessage(content=msg["content"]))
+    messages.extend(_build_history_messages(state))
     if transcript:
         messages.append(HumanMessage(content=transcript))
+    elif not any(isinstance(m, HumanMessage) for m in messages):
+        messages.append(HumanMessage(content=f"[{learner_name} is ready for assessment. Start the conversation.]"))
 
     response = await llm.ainvoke(messages)
+    text, meta = parse_structured_response(response.content)
 
-    return {
-        "response_text": response.content,
-        "next_phase": "GOALS",
-        "detected_level": "A1",  # TODO: actually detect from conversation
+    extracted = meta.get("extracted", {})
+    new_level = extracted.get("level", "") or detected_level
+    advance = meta.get("advance", False)
+
+    result = {
+        "response_text": text,
+        "next_phase": "GOALS" if advance else "ASSESSMENT",
     }
+    if new_level:
+        result["detected_level"] = new_level
+
+    return result
 
 
 async def goals(state: OnboardingState) -> dict:
     """Ask the learner about their goals for learning Italian."""
-    # TODO: Implement goals node
-    # - Ask what they want to achieve (travel, work, family, culture, etc.)
-    # - Ask about their timeline and commitment level
-    # - Use this to shape the curriculum plan
     transcript = state.get("transcript", "")
+    learner_name = state.get("learner_name", "there")
+    detected_level = state.get("detected_level", "A1")
+    stated_goals = state.get("stated_goals", [])
 
-    llm = create_gemini_flash()
+    llm = create_conversation_llm()
     base_prompt = (PROMPTS_DIR / "base_system.txt").read_text()
 
     system_content = (
         f"{base_prompt}\n\n"
-        "You are in the GOALS phase with a new student. "
-        f"Their name is {state.get('learner_name', 'there')}. "
-        f"Their estimated level is {state.get('detected_level', 'beginner')}. "
-        "Ask about their goals: Why Italian? Travel? Family? Work? Culture? "
-        "How often can they practice? Any trip planned? "
-        "Be genuinely curious and connect with their motivation."
+        f"You are in the GOALS phase with {learner_name} (level: {detected_level}). "
+        "Ask about their goals and motivations:\n"
+        "- Why are they learning Italian? (travel, family, work, culture, love, food?)\n"
+        "- Any upcoming trip or deadline?\n"
+        "- How often can they practice?\n"
+        "- What are they most excited about?\n\n"
+        "Be genuinely curious. Connect with their motivation. "
+        "This information shapes their entire curriculum.\n\n"
+        f"Goals captured so far: {stated_goals}\n\n"
+        f"{META_INSTRUCTIONS}\n"
+        "REQUIRED extracted fields: {\"goals\": [\"travel\", \"family\", etc.]}\n"
+        "You MUST include goals in extracted on EVERY turn where the learner mentions them.\n"
+        "Set advance=true after 1-2 exchanges when you understand their motivation.\n"
+        "When advance=true, extracted MUST contain {\"goals\": [...]}."
     )
 
     messages = [SystemMessage(content=system_content)]
-    for msg in state.get("conversation_history", [])[-8:]:
-        if msg["role"] == "assistant":
-            messages.append(SystemMessage(content=f"[You previously said]: {msg['content']}"))
-        else:
-            messages.append(HumanMessage(content=msg["content"]))
+    messages.extend(_build_history_messages(state))
     if transcript:
         messages.append(HumanMessage(content=transcript))
+    elif not any(isinstance(m, HumanMessage) for m in messages):
+        messages.append(HumanMessage(content=f"[Transition to asking about {learner_name}'s goals.]"))
 
     response = await llm.ainvoke(messages)
+    text, meta = parse_structured_response(response.content)
 
-    return {
-        "response_text": response.content,
-        "next_phase": "PERSONA_SELECTION",
-        "stated_goals": [],  # TODO: extract goals from conversation
+    extracted = meta.get("extracted", {})
+    new_goals = extracted.get("goals", [])
+    if new_goals:
+        stated_goals = list(set(stated_goals + new_goals))
+    advance = meta.get("advance", False)
+
+    result = {
+        "response_text": text,
+        "next_phase": "PERSONA_SELECTION" if advance else "GOALS",
     }
+    if stated_goals:
+        result["stated_goals"] = stated_goals
+
+    return result
 
 
 async def persona_selection(state: OnboardingState) -> dict:
     """Help the learner pick a tutor persona that fits their style."""
-    # TODO: Implement persona_selection node
-    # - Based on their level and goals, suggest 2-3 persona options
-    # - Briefly describe each persona's personality and teaching style
-    # - Let the learner pick, or recommend one based on their profile
     transcript = state.get("transcript", "")
+    learner_name = state.get("learner_name", "there")
+    detected_level = state.get("detected_level", "A1")
+    stated_goals = state.get("stated_goals", [])
+    selected_persona = state.get("selected_persona", "")
 
-    llm = create_gemini_flash()
+    llm = create_conversation_llm()
     base_prompt = (PROMPTS_DIR / "base_system.txt").read_text()
 
     system_content = (
         f"{base_prompt}\n\n"
-        "You are in the PERSONA_SELECTION phase. "
-        f"The student's name is {state.get('learner_name', 'there')}. "
-        f"Their level is {state.get('detected_level', 'beginner')}. "
-        "Now help them choose their tutor personality. Briefly describe the options:\n"
-        "- Marco: Relaxed Roman, jokes and carbonara, learns through chatting\n"
-        "- Sofia: Elegant Florentine, art and culture lover, balanced teaching\n"
-        "- Luca: Fast-paced Milanese, business-oriented, pushes harder\n"
-        "- Giulia: Warm Neapolitan nonna, incredibly patient and encouraging\n"
-        "- Alessio: Direct Turinese, demands precision and discipline\n\n"
-        "Ask which style appeals to them. If they seem unsure, recommend one "
-        "based on what you know about them."
+        f"You are in the PERSONA_SELECTION phase with {learner_name} "
+        f"(level: {detected_level}, goals: {stated_goals}). "
+        "Help them choose their tutor personality:\n\n"
+        "- **Marco**: Relaxed Roman, loves football and carbonara, learns through chatting and humor. "
+        "Great for building confidence.\n"
+        "- **Sofia**: Elegant Florentine, art and literature lover, balanced and methodical. "
+        "Good all-rounder.\n"
+        "- **Luca**: Fast-paced Milanese, business-oriented, pushes harder. "
+        "For ambitious learners.\n"
+        "- **Giulia**: Warm Neapolitan nonna, incredibly patient and encouraging. "
+        "Perfect for beginners or anxious learners.\n"
+        "- **Alessio**: Direct Turinese intellectual, demands precision. "
+        "For serious advanced learners.\n\n"
+        "Describe them in a fun, engaging way. Based on their level and goals, "
+        "suggest which 1-2 might be best for them, but let them choose.\n\n"
+        f"Selection so far: {selected_persona or 'none yet'}\n\n"
+        f"{META_INSTRUCTIONS}\n"
+        "REQUIRED extracted fields: {\"persona\": \"marco\"} (lowercase ID).\n"
+        "Valid persona IDs: marco, sofia, luca, giulia, alessio\n"
+        "Include your recommendation in extracted even before they choose.\n"
+        "Set advance=true once they've picked a persona.\n"
+        "When advance=true, extracted MUST contain {\"persona\": \"chosen_id\"}."
     )
 
     messages = [SystemMessage(content=system_content)]
-    for msg in state.get("conversation_history", [])[-8:]:
-        if msg["role"] == "assistant":
-            messages.append(SystemMessage(content=f"[You previously said]: {msg['content']}"))
-        else:
-            messages.append(HumanMessage(content=msg["content"]))
+    messages.extend(_build_history_messages(state))
     if transcript:
         messages.append(HumanMessage(content=transcript))
+    elif not any(isinstance(m, HumanMessage) for m in messages):
+        messages.append(HumanMessage(content=f"[Transition to persona selection for {learner_name}.]"))
 
     response = await llm.ainvoke(messages)
+    text, meta = parse_structured_response(response.content)
 
-    return {
-        "response_text": response.content,
-        "next_phase": "FIRST_LESSON",
-        "selected_persona": "marco",  # TODO: extract choice from conversation
+    extracted = meta.get("extracted", {})
+    new_persona = extracted.get("persona", "").lower()
+    valid_personas = {"marco", "sofia", "luca", "giulia", "alessio"}
+    if new_persona in valid_personas:
+        selected_persona = new_persona
+    advance = meta.get("advance", False) and selected_persona
+
+    result = {
+        "response_text": text,
+        "next_phase": "FIRST_LESSON" if advance else "PERSONA_SELECTION",
     }
+    if selected_persona:
+        result["selected_persona"] = selected_persona
+
+    return result
 
 
 async def first_lesson(state: OnboardingState) -> dict:
     """Transition into the very first mini-lesson."""
-    # TODO: Implement first_lesson node
-    # - Smoothly transition from onboarding into actual learning
-    # - Start with something simple and fun based on their level
-    # - Make them feel successful by the end of this first interaction
     transcript = state.get("transcript", "")
+    learner_name = state.get("learner_name", "there")
+    detected_level = state.get("detected_level", "A1")
+    selected_persona = state.get("selected_persona", "marco")
 
-    llm = create_gemini_flash()
-    persona_id = state.get("selected_persona", "marco")
+    llm = create_conversation_llm()
     base_prompt = (PROMPTS_DIR / "base_system.txt").read_text()
-    persona_file = PROMPTS_DIR / f"{persona_id}.txt"
+    persona_file = PROMPTS_DIR / f"{selected_persona}.txt"
     persona_prompt = persona_file.read_text() if persona_file.exists() else ""
 
     system_content = (
         f"{base_prompt}\n\n{persona_prompt}\n\n"
-        f"The student's name is {state.get('learner_name', 'there')}. "
-        f"Their level is {state.get('detected_level', 'beginner')}. "
-        "This is their VERY FIRST mini-lesson. You are now fully in character "
-        "as their chosen tutor. Start teaching them something simple and practical "
-        "(greetings, ordering coffee, basic introductions). Make them feel "
-        "successful. End by saying you look forward to the next call."
+        f"You are now fully in character as {selected_persona.title()}, "
+        f"teaching {learner_name} (level: {detected_level}). "
+        "This is their VERY FIRST mini-lesson! Make it:\n"
+        "- Fun and light — they should feel successful\n"
+        "- Practical — teach something they can use immediately "
+        "(greetings, ordering coffee, basic introductions)\n"
+        "- Brief — this is just a taste of what's coming\n\n"
+        "End by telling them what they did well, what you'll work on next time, "
+        "and that you look forward to the next call.\n\n"
+        f"{META_INSTRUCTIONS}\n"
+        'For "extracted", include: {"vocab_introduced": ["ciao", "buongiorno"]} '
+        "for any Italian words you taught.\n"
+        "Set advance=true after 2-3 exchanges of mini-lesson content, "
+        "then wrap up warmly."
     )
 
     messages = [SystemMessage(content=system_content)]
-    for msg in state.get("conversation_history", [])[-8:]:
-        if msg["role"] == "assistant":
-            messages.append(SystemMessage(content=f"[You previously said]: {msg['content']}"))
-        else:
-            messages.append(HumanMessage(content=msg["content"]))
+    messages.extend(_build_history_messages(state))
     if transcript:
         messages.append(HumanMessage(content=transcript))
+    elif not any(isinstance(m, HumanMessage) for m in messages):
+        messages.append(HumanMessage(content=f"[Start the first mini-lesson with {learner_name} as {selected_persona.title()}.]"))
 
     response = await llm.ainvoke(messages)
+    text, meta = parse_structured_response(response.content)
+
+    advance = meta.get("advance", False)
 
     return {
-        "response_text": response.content,
-        "next_phase": "END",
+        "response_text": text,
+        "next_phase": "END" if advance else "FIRST_LESSON",
     }
 
 
@@ -271,18 +358,14 @@ def build_onboarding_graph() -> StateGraph:
     """Build and compile the onboarding LangGraph."""
     builder = StateGraph(OnboardingState)
 
-    # Add nodes
     builder.add_node("onboarding_greeting", onboarding_greeting)
     builder.add_node("assessment", assessment)
     builder.add_node("goals", goals)
     builder.add_node("persona_selection", persona_selection)
     builder.add_node("first_lesson", first_lesson)
 
-    # Entry: route to the correct phase
     builder.add_conditional_edges(START, route_by_onboarding_phase)
 
-    # Each node terminates the invocation; the processor re-invokes with
-    # updated phase on the next transcription.
     builder.add_edge("onboarding_greeting", END)
     builder.add_edge("assessment", END)
     builder.add_edge("goals", END)

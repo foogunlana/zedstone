@@ -115,7 +115,7 @@ async def websocket_twilio(ws: WebSocket):
             learner = await app_client.create_learner(caller_phone)
             is_onboarding = True
         else:
-            logger.info(f"Returning learner: {learner.get('name', 'unknown')} ({learner.get('learner_id', learner.get('id', ''))})")
+            logger.info(f"Returning learner: {learner.get('name', 'unknown')} ({learner.get('id', '')})")
     except Exception:
         logger.exception("Failed to look up learner, proceeding with defaults")
         learner = {
@@ -131,15 +131,15 @@ async def websocket_twilio(ws: WebSocket):
         }
         is_onboarding = True
 
-    learner_id = learner.get("learner_id", learner.get("id", ""))
-    persona_id = learner.get("persona_id", learner.get("personaId", "marco"))
+    learner_id = learner.get("id", "")
+    persona_id = learner.get("persona_id", "marco")
 
     # -----------------------------------------------------------------------
     # Create session
     # -----------------------------------------------------------------------
     try:
         session = await app_client.create_session(learner_id)
-        session_id = session.get("session_id", session.get("id", str(uuid.uuid4())))
+        session_id = session.get("id", str(uuid.uuid4()))
     except Exception:
         logger.exception("Failed to create session, using temp ID")
         session_id = str(uuid.uuid4())
@@ -161,11 +161,11 @@ async def websocket_twilio(ws: WebSocket):
         "learner_id": learner_id,
         "name": learner.get("name", ""),
         "persona_id": persona_id,
-        "estimated_level": learner.get("estimated_level", learner.get("estimatedLevel", "A1")),
-        "personal_context": learner.get("personal_context", learner.get("personalContext", {})),
-        "curriculum_plan": learner.get("curriculum_plan", learner.get("curriculumPlan", {})),
-        "proficiency_profile": learner.get("proficiency_profile", learner.get("proficiencyProfile", {})),
-        "error_patterns": learner.get("error_patterns", learner.get("errorPatterns", [])),
+        "estimated_level": learner.get("estimated_level", "A1"),
+        "personal_context": learner.get("personal_context", {}),
+        "curriculum_plan": learner.get("curriculum_plan", {}),
+        "proficiency_profile": learner.get("proficiency_profile", {}),
+        "error_patterns": [],
         "vocabulary_due": vocabulary_due,
     }
 
@@ -227,10 +227,9 @@ async def websocket_twilio(ws: WebSocket):
             await app_client.update_session(
                 session_id,
                 {
-                    "status": "completed",
-                    "corrections": session_state.get("corrections", []),
-                    "newVocab": session_state.get("new_vocab", []),
-                    "scoreUpdates": session_state.get("score_updates", {}),
+                    "ended_at": "now",
+                    "scores": session_state.get("score_updates", {}),
+                    "notes": f"Voice call completed. Corrections: {len(session_state.get('corrections', []))}",
                 },
             )
         except Exception:

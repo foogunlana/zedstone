@@ -129,10 +129,8 @@ class LangGraphProcessor(FrameProcessor):
             await app_client.update_session(
                 self._session_state["session_id"],
                 {
-                    "currentLessonState": next_state,
-                    "corrections": corrections,
-                    "newVocab": new_vocab,
-                    "scoreUpdates": score_updates,
+                    "lesson_states_visited": [next_state],
+                    "scores": score_updates,
                 },
             )
             # Log any error patterns detected
@@ -171,6 +169,8 @@ class LangGraphProcessor(FrameProcessor):
             self._onboarding_state["detected_level"] = result["detected_level"]
         if result.get("selected_persona"):
             self._onboarding_state["selected_persona"] = result["selected_persona"]
+        if result.get("stated_goals"):
+            self._onboarding_state["stated_goals"] = result["stated_goals"]
 
         # If onboarding is complete, persist the new learner
         if next_phase == "END":
@@ -179,12 +179,18 @@ class LangGraphProcessor(FrameProcessor):
                     self._learner_state["learner_id"],
                     {
                         "name": self._onboarding_state.get("learner_name", ""),
-                        "estimatedLevel": self._onboarding_state.get("detected_level", "A1"),
-                        "personaId": self._onboarding_state.get("selected_persona", "marco"),
-                        "personalContext": {
+                        "estimated_level": self._onboarding_state.get("detected_level", "A1"),
+                        "persona_id": self._onboarding_state.get("selected_persona", "marco"),
+                        "personal_context": {
                             "goals": self._onboarding_state.get("stated_goals", []),
                         },
                     },
+                )
+                # Generate initial curriculum
+                level = self._onboarding_state.get("detected_level", "A1")
+                goals = self._onboarding_state.get("stated_goals", [])
+                await app_client.generate_curriculum(
+                    self._learner_state["learner_id"], level, goals
                 )
             except Exception:
                 logger.exception("Failed to persist onboarding results")
