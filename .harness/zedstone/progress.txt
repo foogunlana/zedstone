@@ -1,5 +1,81 @@
 # Zedstone Progress Notes
 
+## Session 3 — 2026-04-10
+
+### What was accomplished:
+
+**App Server**
+- All REST API endpoints wired and tested (19/19 passing, up from 17)
+- Curriculum engine: generates level-appropriate Fluent Forever-ordered lessons, advances position on completion
+- Duplicate phone number protection (409), learner deletion endpoint for test cleanup
+
+**Voice Server**
+- LangGraph onboarding graph — 5 phases (Greeting → Assessment → Goals → Persona Selection → First Lesson) with structured extraction (`---META---` delimiter), phase turn counters, and forced advance safety net so LLM can't get stuck
+- LangGraph lesson graph — full state machine with multi-turn support, correction/vocabulary extraction, and score updates
+- Multi-provider LLM — Groq (Llama 3.3 70B) as primary, auto-fallback to Gemini then Claude on rate limits (`FallbackLLM` class)
+- Pipecat pipeline — Twilio WebSocket flow + local voice mode (LocalAudioTransport + Silero VAD)
+- CLI `--voice` flag — mic + speakers via Deepgram STT and ElevenLabs TTS
+- Persists vocab, corrections, session scores to App Server; advances curriculum at session end
+- Switched to **uv** as package manager (`pyproject.toml`, `uv.lock`, 121 packages)
+
+**Voice pipeline partially verified:**
+- VAD (Silero) detecting speech correctly
+- Deepgram STT connecting successfully
+- ElevenLabs TTS connecting (had 1008 permission error, fixed via API key permissions)
+- End-to-end fluency not yet confirmed — Deepgram not returning transcriptions in test (likely utterance too short or language mismatch)
+
+### Current status:
+- Voice pipeline running locally end-to-end (no Twilio needed)
+- LLM working via Groq (Llama 3.3 70B), free tier
+- STT → LangGraph → TTS not yet producing audible responses
+
+### What to work on next:
+1. Debug STT: confirm Deepgram transcriptions are being produced (speak longer Italian utterances, check VAD tuning)
+2. Once STT works: verify LangGraph produces response text and ElevenLabs speaks it
+3. Phase 7: SRS vocabulary engine integration testing
+4. Phase 8: Correction system LLM testing
+5. When Twilio phone number is available: connect Phase 1-2
+
+### Known issues:
+- VAD `min_volume=0.6` may be too aggressive — may drop quiet speech before Deepgram gets it
+- Deepgram language set to `it` — test speech must be Italian or language must be relaxed for debugging
+
+---
+
+## Session 2 — 2026-04-09
+
+### What was accomplished:
+- Pushed DB schema to Neon Postgres via drizzle-kit push
+- Seeded 5 personas successfully
+- Started App Server — all 17 Phase 3 API tests passing (17/17)
+- Created Python virtual environment with LangGraph + LLM deps
+- Fixed 8 route mismatches in app_client.py (wrong paths, wrong HTTP methods, wrong field names)
+- Fixed GEMINI_API_KEY env var mapping in llm.py
+- Fixed Gemini "contents required" error in onboarding + lesson graphs (added fallback HumanMessage)
+- Created voice-server/cli.py — full text-based local testing mode
+  - Supports onboarding flow (new learner) and lesson flow (returning learner)
+  - /state command for manual state transitions during testing
+  - Connects to real App Server API for persistence
+  - No Twilio/Deepgram/ElevenLabs needed
+- Verified both LangGraph graphs produce correct Italian tutor responses via Gemini 2.5 Flash
+- Verified full app_client integration: all API calls work correctly
+
+### Current status:
+- 29/71 features passing (41%) — Phase 3, 4 (partial), 5 (partial), 6 (partial)
+- Phase 1-2 deferred (require Twilio phone number)
+- CLI mode operational for local testing
+- LLM rate limits hit: Gemini free tier (20/day) exhausted, Anthropic key needs credits
+
+### What to work on next:
+1. Top up Gemini to paid tier OR add Anthropic credits for continued LLM testing
+2. Test full interactive onboarding + lesson flows via CLI once LLM available
+3. Phase 7: SRS vocabulary engine (most code exists, needs integration testing)
+4. Phase 8: Correction system (extraction logic implemented, needs LLM testing)
+5. Phase 9: Persona system (seed data exists, need to verify persona affects behavior)
+6. When Twilio phone number is available: connect Phase 1-2
+
+---
+
 ## Session 1 — 2026-04-07
 
 ### What was accomplished:
@@ -34,35 +110,3 @@
 ### Known issues:
 - ElevenLabs voice IDs are placeholders
 - Phase 1-2 features require Twilio phone number (deferred)
-
-## Session 2 — 2026-04-09
-
-### What was accomplished:
-- Pushed DB schema to Neon Postgres via drizzle-kit push
-- Seeded 5 personas successfully
-- Started App Server — all 17 Phase 3 API tests passing (17/17)
-- Created Python virtual environment with LangGraph + LLM deps
-- Fixed 8 route mismatches in app_client.py (wrong paths, wrong HTTP methods, wrong field names)
-- Fixed GEMINI_API_KEY env var mapping in llm.py
-- Fixed Gemini "contents required" error in onboarding + lesson graphs (added fallback HumanMessage)
-- Created voice-server/cli.py — full text-based local testing mode
-  - Supports onboarding flow (new learner) and lesson flow (returning learner)
-  - /state command for manual state transitions during testing
-  - Connects to real App Server API for persistence
-  - No Twilio/Deepgram/ElevenLabs needed
-- Verified both LangGraph graphs produce correct Italian tutor responses via Gemini 2.5 Flash
-- Verified full app_client integration: all API calls work correctly
-
-### Current status:
-- 29/71 features passing (41%) — Phase 3, 4 (partial), 5 (partial), 6 (partial)
-- Phase 1-2 deferred (require Twilio phone number)
-- CLI mode operational for local testing
-- LLM rate limits hit: Gemini free tier (20/day) exhausted, Anthropic key needs credits
-
-### What to work on next:
-1. Top up Gemini to paid tier OR add Anthropic credits for continued LLM testing
-2. Test full interactive onboarding + lesson flows via CLI once LLM available
-3. Phase 7: SRS vocabulary engine (most code exists, needs integration testing)
-4. Phase 8: Correction system (extraction logic implemented, needs LLM testing)
-5. Phase 9: Persona system (seed data exists, need to verify persona affects behavior)
-6. When Twilio phone number is available: connect Phase 1-2

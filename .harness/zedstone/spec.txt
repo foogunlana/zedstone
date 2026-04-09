@@ -27,6 +27,7 @@
   <technology_stack>
     <voice_server>
       <runtime>Python</runtime>
+      <package_manager>uv — pyproject.toml in voice-server/. Run `uv sync` to install, `uv run python cli.py` to start.</package_manager>
       <voice_pipeline>Pipecat — handles audio transport, STT, TTS, turn-taking, interruptions</voice_pipeline>
       <pedagogy_engine>LangGraph — lesson state machine, correction decisions, SRS scheduling, curriculum planning. Runs in-process with Pipecat (function call, not HTTP). Separated by interface: LangGraph receives text + learner state, returns text + decisions. Never touches audio.</pedagogy_engine>
       <stt>Deepgram Nova-3 (streaming, Italian support)</stt>

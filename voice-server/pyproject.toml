@@ -1,0 +1,25 @@
+[project]
+name = "zedstone-voice-server"
+version = "0.1.0"
+description = "Zedstone voice server — Pipecat + LangGraph Italian tutor"
+requires-python = ">=3.11"
+
+dependencies = [
+    # Voice pipeline
+    "pipecat-ai[deepgram,elevenlabs,google,local,silero]",
+    # Web server (Twilio WebSocket endpoint)
+    "fastapi",
+    "uvicorn[standard]",
+    # Telephony
+    "twilio",
+    # Pedagogy engine
+    "langgraph",
+    # LLM providers
+    "langchain-google-genai",
+    "langchain-anthropic",
+    "langchain-groq",
+    # HTTP client (App Server calls)
+    "httpx",
+    # Config
+    "python-dotenv",
+]

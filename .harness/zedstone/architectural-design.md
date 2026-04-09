@@ -263,11 +263,21 @@ Phone → Twilio → Pipecat (audio pipeline)
 
 ### Tech Stack
 
-- Voice Server: Python, Pipecat, LangGraph
+- Voice Server: Python, Pipecat, LangGraph — managed with **uv** (`pyproject.toml` in `voice-server/`)
 - App Server: Node.js, Express, TypeScript, Drizzle ORM
 - Database: PostgreSQL (Neon)
 - Build: Vite (for any future frontend)
 - Styling: Tailwind (for any future frontend)
+
+### Voice Server Setup (uv)
+
+```bash
+cd voice-server
+uv sync          # install all dependencies into .venv
+uv run python cli.py              # text mode
+uv run python cli.py --voice      # voice mode (mic + speakers)
+uv run uvicorn main:app --port 8765  # Twilio WebSocket server
+```
 
 ## 8. Competitive Analysis Summary
 
