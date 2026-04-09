@@ -9,7 +9,6 @@ from typing import Any
 from pipecat.frames.frames import TextFrame, TranscriptionFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
-from pipecat.transports.services.twilio import TwilioTransport
 
 from graphs.lesson import lesson_graph
 from graphs.onboarding import onboarding_graph
@@ -199,7 +198,7 @@ class LangGraphProcessor(FrameProcessor):
 
 
 def create_pipeline(
-    transport: TwilioTransport,
+    transport,
     learner_state: LearnerState,
     session_state: SessionState,
     persona_voice_id: str,
@@ -207,8 +206,11 @@ def create_pipeline(
 ) -> Pipeline:
     """Create the full Pipecat pipeline: Transport -> STT -> LangGraph -> TTS -> Transport.
 
+    Used by the Twilio WebSocket flow. For local mic + speakers, use
+    `create_voice_pipeline` which inserts a VAD processor.
+
     Args:
-        transport: The Twilio WebSocket transport for audio I/O.
+        transport: Any Pipecat transport (Twilio, LocalAudio, etc.).
         learner_state: The learner's persistent profile.
         session_state: The mutable session state for this call.
         persona_voice_id: ElevenLabs voice ID for the selected persona.
@@ -227,11 +229,48 @@ def create_pipeline(
 
     pipeline = Pipeline(
         [
-            transport.input(),   # Twilio audio in
+            transport.input(),   # audio in
             stt,                 # Deepgram STT
             graph_processor,     # LangGraph lesson/onboarding logic
             tts,                 # ElevenLabs TTS
-            transport.output(),  # Twilio audio out
+            transport.output(),  # audio out
+        ]
+    )
+
+    return pipeline
+
+
+def create_voice_pipeline(
+    transport,
+    learner_state: LearnerState,
+    session_state: SessionState,
+    persona_voice_id: str,
+    is_onboarding: bool,
+    vad_analyzer,
+) -> Pipeline:
+    """Pipeline variant for local mic/speaker mode with an explicit VAD processor.
+
+    Pipeline: Transport -> VAD -> STT -> LangGraph -> TTS -> Transport
+    """
+    from pipecat.processors.audio.vad_processor import VADProcessor
+
+    stt = create_deepgram_stt()
+    tts = create_elevenlabs_tts(voice_id=persona_voice_id)
+    graph_processor = LangGraphProcessor(
+        learner_state=learner_state,
+        session_state=session_state,
+        is_onboarding=is_onboarding,
+    )
+    vad = VADProcessor(vad_analyzer=vad_analyzer)
+
+    pipeline = Pipeline(
+        [
+            transport.input(),
+            vad,
+            stt,
+            graph_processor,
+            tts,
+            transport.output(),
         ]
     )
 

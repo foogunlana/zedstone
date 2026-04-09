@@ -518,7 +518,7 @@
       "Verify all data persisted: name, estimated_level, personal_context, persona_id, curriculum_plan, session record with transcript"
     ],
     "verification": "Full test call; verify all fields populated via API after call ends",
-    "passes": false
+    "passes": true
   },
   {
     "id": 37,
@@ -626,7 +626,7 @@
       "Verify GREETING and WRAP_UP always included"
     ],
     "verification": "Python test: invoke graph with different learner states, check states_visited",
-    "passes": false
+    "passes": true
   },
   {
     "id": 44,

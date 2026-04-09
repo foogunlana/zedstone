@@ -16,7 +16,17 @@ from fastapi.responses import JSONResponse
 
 from pipecat.pipeline.runner import PipelineRunner
 from pipecat.pipeline.task import PipelineTask, PipelineParams
-from pipecat.transports.services.twilio import TwilioParams, TwilioTransport
+
+# Twilio support via FastAPIWebsocketTransport + TwilioFrameSerializer (Pipecat 0.0.108+)
+try:
+    from pipecat.transports.network.fastapi_websocket import (
+        FastAPIWebsocketTransport,
+        FastAPIWebsocketParams,
+    )
+    from pipecat.serializers.twilio import TwilioFrameSerializer
+    TWILIO_AVAILABLE = True
+except ImportError:
+    TWILIO_AVAILABLE = False
 
 from pipeline import create_pipeline
 from services import app_client
@@ -193,9 +203,25 @@ async def websocket_twilio(ws: WebSocket):
     # -----------------------------------------------------------------------
     voice_id = DEFAULT_VOICE_IDS.get(persona_id, DEFAULT_VOICE_IDS["marco"])
 
-    transport = TwilioTransport(
-        ws,
-        TwilioParams(audio_in_enabled=True, audio_out_enabled=True),
+    if not TWILIO_AVAILABLE:
+        logger.error("Twilio support not available — install pipecat with the correct extras")
+        await ws.close()
+        return
+
+    # Twilio via FastAPIWebsocketTransport + serializer (Pipecat 0.0.108+)
+    serializer = TwilioFrameSerializer(
+        stream_sid=stream_sid,
+        account_sid=os.getenv("TWILIO_ACCOUNT_SID", ""),
+        auth_token=os.getenv("TWILIO_AUTH_TOKEN", ""),
+    )
+    transport = FastAPIWebsocketTransport(
+        websocket=ws,
+        params=FastAPIWebsocketParams(
+            audio_in_enabled=True,
+            audio_out_enabled=True,
+            add_wav_header=False,
+            serializer=serializer,
+        ),
     )
 
     pipeline = create_pipeline(

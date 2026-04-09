@@ -35,6 +35,17 @@ class OnboardingState(TypedDict):
     conversation_history: list
     response_text: str
     next_phase: str
+    phase_turn_count: int  # turns spent in current phase
+
+
+# Max turns allowed in each phase before forcing advance
+MAX_TURNS_PER_PHASE = {
+    "ONBOARDING_GREETING": 2,
+    "ASSESSMENT": 4,
+    "GOALS": 3,
+    "PERSONA_SELECTION": 3,
+    "FIRST_LESSON": 4,
+}
 
 
 # ---------------------------------------------------------------------------
@@ -50,6 +61,26 @@ def _build_history_messages(state: OnboardingState, limit: int = 10) -> list:
         else:
             messages.append(HumanMessage(content=msg["content"]))
     return messages
+
+
+def _should_force_advance(state: OnboardingState) -> bool:
+    """Check if we've hit the max turns for the current phase."""
+    phase = state.get("current_phase", "ONBOARDING_GREETING")
+    turn_count = state.get("phase_turn_count", 0)
+    return turn_count >= MAX_TURNS_PER_PHASE.get(phase, 5)
+
+
+def _turn_count_hint(state: OnboardingState) -> str:
+    """Generate a prompt hint about turn count pressure."""
+    phase = state.get("current_phase", "ONBOARDING_GREETING")
+    turn_count = state.get("phase_turn_count", 0)
+    max_turns = MAX_TURNS_PER_PHASE.get(phase, 5)
+    remaining = max_turns - turn_count
+    if remaining <= 1:
+        return f"\n\nURGENT: This is exchange {turn_count + 1} of {max_turns} in this phase. You MUST set advance=true now and move on."
+    elif remaining == 2:
+        return f"\n\nYou are on exchange {turn_count + 1} of {max_turns}. Consider advancing soon."
+    return f"\n\nYou are on exchange {turn_count + 1} of {max_turns} in this phase."
 
 
 # ---------------------------------------------------------------------------
@@ -80,6 +111,7 @@ async def onboarding_greeting(state: OnboardingState) -> dict:
         "REQUIRED extracted fields: {\"name\": \"their name\"} once they tell you.\n"
         "Set advance=true once you know their name and have welcomed them.\n"
         "When advance=true, extracted MUST contain {\"name\": \"TheirName\"}."
+        f"{_turn_count_hint(state)}"
     )
 
     messages = [SystemMessage(content=system_content)]
@@ -95,11 +127,14 @@ async def onboarding_greeting(state: OnboardingState) -> dict:
 
     extracted = meta.get("extracted", {})
     new_name = extracted.get("name", "") or learner_name
-    advance = meta.get("advance", False)
+    llm_advance = meta.get("advance", False)
+    force = _should_force_advance(state)
+    advance = (llm_advance and new_name) or force
 
     result = {
         "response_text": text,
-        "next_phase": "ASSESSMENT" if advance and new_name else "ONBOARDING_GREETING",
+        "next_phase": "ASSESSMENT" if advance else "ONBOARDING_GREETING",
+        "phase_turn_count": 0 if advance else state.get("phase_turn_count", 0) + 1,
     }
     if new_name:
         result["learner_name"] = new_name
@@ -141,6 +176,7 @@ async def assessment(state: OnboardingState) -> dict:
         "You MUST include your best level estimate in extracted on EVERY turn.\n"
         "Set advance=true after 2-3 exchanges when you have a reasonable estimate.\n"
         "When advance=true, extracted MUST contain {\"level\": \"XX\"}."
+        f"{_turn_count_hint(state)}"
     )
 
     messages = [SystemMessage(content=system_content)]
@@ -155,11 +191,18 @@ async def assessment(state: OnboardingState) -> dict:
 
     extracted = meta.get("extracted", {})
     new_level = extracted.get("level", "") or detected_level
-    advance = meta.get("advance", False)
+    llm_advance = meta.get("advance", False)
+    force = _should_force_advance(state)
+    advance = llm_advance or force
+
+    # If forcing advance without a level, default to A2
+    if advance and not new_level:
+        new_level = "A2"
 
     result = {
         "response_text": text,
         "next_phase": "GOALS" if advance else "ASSESSMENT",
+        "phase_turn_count": 0 if advance else state.get("phase_turn_count", 0) + 1,
     }
     if new_level:
         result["detected_level"] = new_level
@@ -193,6 +236,7 @@ async def goals(state: OnboardingState) -> dict:
         "You MUST include goals in extracted on EVERY turn where the learner mentions them.\n"
         "Set advance=true after 1-2 exchanges when you understand their motivation.\n"
         "When advance=true, extracted MUST contain {\"goals\": [...]}."
+        f"{_turn_count_hint(state)}"
     )
 
     messages = [SystemMessage(content=system_content)]
@@ -209,11 +253,14 @@ async def goals(state: OnboardingState) -> dict:
     new_goals = extracted.get("goals", [])
     if new_goals:
         stated_goals = list(set(stated_goals + new_goals))
-    advance = meta.get("advance", False)
+    llm_advance = meta.get("advance", False)
+    force = _should_force_advance(state)
+    advance = llm_advance or force
 
     result = {
         "response_text": text,
         "next_phase": "PERSONA_SELECTION" if advance else "GOALS",
+        "phase_turn_count": 0 if advance else state.get("phase_turn_count", 0) + 1,
     }
     if stated_goals:
         result["stated_goals"] = stated_goals
@@ -256,6 +303,7 @@ async def persona_selection(state: OnboardingState) -> dict:
         "Include your recommendation in extracted even before they choose.\n"
         "Set advance=true once they've picked a persona.\n"
         "When advance=true, extracted MUST contain {\"persona\": \"chosen_id\"}."
+        f"{_turn_count_hint(state)}"
     )
 
     messages = [SystemMessage(content=system_content)]
@@ -273,11 +321,18 @@ async def persona_selection(state: OnboardingState) -> dict:
     valid_personas = {"marco", "sofia", "luca", "giulia", "alessio"}
     if new_persona in valid_personas:
         selected_persona = new_persona
-    advance = meta.get("advance", False) and selected_persona
+
+    llm_advance = meta.get("advance", False) and selected_persona
+    force = _should_force_advance(state)
+    # If forced without selection, default to sofia (balanced)
+    if force and not selected_persona:
+        selected_persona = "sofia"
+    advance = llm_advance or force
 
     result = {
         "response_text": text,
         "next_phase": "FIRST_LESSON" if advance else "PERSONA_SELECTION",
+        "phase_turn_count": 0 if advance else state.get("phase_turn_count", 0) + 1,
     }
     if selected_persona:
         result["selected_persona"] = selected_persona
@@ -313,6 +368,7 @@ async def first_lesson(state: OnboardingState) -> dict:
         "for any Italian words you taught.\n"
         "Set advance=true after 2-3 exchanges of mini-lesson content, "
         "then wrap up warmly."
+        f"{_turn_count_hint(state)}"
     )
 
     messages = [SystemMessage(content=system_content)]
@@ -325,11 +381,14 @@ async def first_lesson(state: OnboardingState) -> dict:
     response = await llm.ainvoke(messages)
     text, meta = parse_structured_response(response.content)
 
-    advance = meta.get("advance", False)
+    llm_advance = meta.get("advance", False)
+    force = _should_force_advance(state)
+    advance = llm_advance or force
 
     return {
         "response_text": text,
         "next_phase": "END" if advance else "FIRST_LESSON",
+        "phase_turn_count": 0 if advance else state.get("phase_turn_count", 0) + 1,
     }
 
 
