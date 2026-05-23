@@ -1,0 +1,52 @@
+warning: `VIRTUAL_ENV=/Users/folusoogunlana/code/stears/stears-business/news/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead
+PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+2026-04-14 20:22:27,460 [INFO] httpx: HTTP Request: GET http://localhost:3000/api/learners/+1555CLI48cf "HTTP/1.1 404 Not Found"
+2026-04-14 20:22:27,613 [INFO] httpx: HTTP Request: POST http://localhost:3000/api/learners "HTTP/1.1 201 Created"
+2026-04-14 20:22:27,653 [INFO] httpx: HTTP Request: POST http://localhost:3000/api/sessions "HTTP/1.1 201 Created"
+2026-04-14 20:22:27.672 | INFO     | pipecat:<module>:14 - ᓚᘏᗢ Pipecat 0.0.108 (Python 3.13.12 (main, Feb  3 2026, 17:53:27) [Clang 17.0.0 (clang-1700.6.3.2)]) ᓚᘏᗢ
+2026-04-14 20:22:32.455 | DEBUG    | pipecat.audio.vad.silero:__init__:147 - Loading Silero VAD model...
+2026-04-14 20:22:32.563 | DEBUG    | pipecat.audio.vad.silero:__init__:169 - Loaded Silero VAD
+2026-04-14 20:22:32.576 | DEBUG    | pipecat.processors.frame_processor:link:589 - Linking Pipeline#0::Source -> LocalAudioInputTransport#0
+2026-04-14 20:22:32.576 | DEBUG    | pipecat.processors.frame_processor:link:589 - Linking LocalAudioInputTransport#0 -> VADProcessor#0
+2026-04-14 20:22:32.576 | DEBUG    | pipecat.processors.frame_processor:link:589 - Linking VADProcessor#0 -> DeepgramSTTService#0
+2026-04-14 20:22:32.576 | DEBUG    | pipecat.processors.frame_processor:link:589 - Linking DeepgramSTTService#0 -> LangGraphProcessor#0
+2026-04-14 20:22:32.576 | DEBUG    | pipecat.processors.frame_processor:link:589 - Linking LangGraphProcessor#0 -> ElevenLabsTTSService#0
+2026-04-14 20:22:32.576 | DEBUG    | pipecat.processors.frame_processor:link:589 - Linking ElevenLabsTTSService#0 -> LocalAudioOutputTransport#0
+2026-04-14 20:22:32.576 | DEBUG    | pipecat.processors.frame_processor:link:589 - Linking LocalAudioOutputTransport#0 -> Pipeline#0::Sink
+2026-04-14 20:22:32.577 | DEBUG    | pipecat.processors.frame_processor:link:589 - Linking PipelineTask#0::Source -> RTVIProcessor#0
+2026-04-14 20:22:32.577 | DEBUG    | pipecat.processors.frame_processor:link:589 - Linking RTVIProcessor#0 -> Pipeline#0
+2026-04-14 20:22:32.577 | DEBUG    | pipecat.processors.frame_processor:link:589 - Linking Pipeline#0 -> PipelineTask#0::Sink
+2026-04-14 20:22:32.577 | DEBUG    | pipecat.pipeline.runner:run:71 - Runner PipelineRunner#0 started running PipelineTask#0
+2026-04-14 20:22:32.577 | DEBUG    | pipecat.pipeline.task:_wait_for_pipeline_start:745 - PipelineTask#0: Starting. Waiting for StartFrame#0 to reach the end of the pipeline...
+2026-04-14 20:22:32.724 | DEBUG    | pipecat.audio.vad.vad_analyzer:set_params:156 - Setting VAD params to: confidence=0.7 start_secs=0.2 stop_secs=0.2 min_volume=0.6
+2026-04-14 20:22:32.725 | DEBUG    | pipecat.services.deepgram.stt:_connect:650 - Connecting to Deepgram
+2026-04-14 20:22:32.745 | DEBUG    | pipecat.services.elevenlabs.tts:_connect_websocket:652 - Connecting to ElevenLabs
+2026-04-14 20:22:32.881 | DEBUG    | pipecat.pipeline.task:_wait_for_pipeline_start:748 - PipelineTask#0: StartFrame#0 reached the end of the pipeline, pipeline is now ready.
+2026-04-14 20:22:33.207 | DEBUG    | pipecat.services.deepgram.stt:_connection_handler:683 - DeepgramSTTService#0: Websocket connection initialized
+2026-04-14 20:22:34.601 | DEBUG    | pipecat.processors.audio.vad_processor:on_speech_started:66 - VADProcessor#0: User started speaking
+2026-04-14 20:22:35.001 | DEBUG    | pipecat.processors.audio.vad_processor:on_speech_stopped:74 - VADProcessor#0: User stopped speaking
+2026-04-14 20:22:35,151 [INFO] pipeline: Received transcription: Cany Hermy?...
+2026-04-14 20:22:35,261 [INFO] services.llm: Initialized LLM provider: groq
+2026-04-14 20:22:36,773 [INFO] httpx: HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-04-14 20:22:36.825 | DEBUG    | pipecat.services.elevenlabs.tts:run_tts:852 - ElevenLabsTTSService#0: Generating TTS [Ciao, welcome to Zedstone, I'm your Italian tutor, and I'm super excited to have you on board.]
+2026-04-14 20:22:37.754 | DEBUG    | pipecat.transports.base_output:_bot_started_speaking:631 - Bot started speaking
+2026-04-14 20:22:38.140 | DEBUG    | pipecat.processors.audio.vad_processor:on_speech_started:66 - VADProcessor#0: User started speaking
+2026-04-14 20:22:40.753 | DEBUG    | pipecat.services.tts_service:push_frame:829 - ElevenLabsTTSService#0 cleaning up TTS context 7acc4db2-66a0-47c8-888e-b0f15a8348ca
+2026-04-14 20:22:42.355 | DEBUG    | pipecat.transports.base_output:_handle_frame:725 - Bot stopped speaking based on TTSStoppedFrame
+2026-04-14 20:22:42.355 | DEBUG    | pipecat.transports.base_output:_bot_stopped_speaking:659 - Bot stopped speaking
+2026-04-14 20:22:42.440 | DEBUG    | pipecat.processors.audio.vad_processor:on_speech_stopped:74 - VADProcessor#0: User stopped speaking
+2026-04-14 20:22:44.740 | DEBUG    | pipecat.processors.audio.vad_processor:on_speech_started:66 - VADProcessor#0: User started speaking
+2026-04-14 20:22:45.180 | DEBUG    | pipecat.processors.audio.vad_processor:on_speech_stopped:74 - VADProcessor#0: User stopped speaking
+2026-04-14 20:22:45.379 | DEBUG    | pipecat.processors.audio.vad_processor:on_speech_started:66 - VADProcessor#0: User started speaking
+2026-04-14 20:22:45.598 | DEBUG    | pipecat.processors.audio.vad_processor:on_speech_stopped:74 - VADProcessor#0: User stopped speaking
+2026-04-14 20:22:46.982 | DEBUG    | pipecat.processors.audio.vad_processor:on_speech_started:66 - VADProcessor#0: User started speaking
+2026-04-14 20:22:47.241 | DEBUG    | pipecat.processors.audio.vad_processor:on_speech_stopped:74 - VADProcessor#0: User stopped speaking
+2026-04-14 20:22:47.461 | DEBUG    | pipecat.processors.audio.vad_processor:on_speech_started:66 - VADProcessor#0: User started speaking
+2026-04-14 20:22:48.040 | DEBUG    | pipecat.processors.audio.vad_processor:on_speech_stopped:74 - VADProcessor#0: User stopped speaking
+2026-04-14 20:22:48.222 | DEBUG    | pipecat.processors.audio.vad_processor:on_speech_started:66 - VADProcessor#0: User started speaking
+2026-04-14 20:22:49.562 | DEBUG    | pipecat.processors.audio.vad_processor:on_speech_stopped:74 - VADProcessor#0: User stopped speaking
+2026-04-14 20:22:56.540 | DEBUG    | pipecat.processors.audio.vad_processor:on_speech_started:66 - VADProcessor#0: User started speaking
+2026-04-14 20:22:56.740 | DEBUG    | pipecat.processors.audio.vad_processor:on_speech_stopped:74 - VADProcessor#0: User stopped speaking
+2026-04-14 20:22:56.922 | DEBUG    | pipecat.processors.audio.vad_processor:on_speech_started:66 - VADProcessor#0: User started speaking
+2026-04-14 20:22:57.959 | DEBUG    | pipecat.processors.audio.vad_processor:on_speech_stopped:74 - VADProcessor#0: User stopped speaking
+2026-04-14 20:23:03.322 | DEBUG    | pipecat.processors.audio.vad_processor:on_speech_started:66 - VADProcessor#0: User started speaking
